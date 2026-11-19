@@ -226,7 +226,13 @@ class Admin_Page {
 			echo '<div class="notice notice-info inline"><p><strong>' . esc_html__( 'Test mode.', 'kwawingu-tours' ) . '</strong> '
 				. esc_html__( 'This site reads and books in your KwaWingu sandbox. No guest is emailed and no money moves. In the on-site booking form, pay with +255700000001 (pays at once), +255700000002 (fails) or +255700000003 (stays pending). Synced tours are the sandbox tours: switch to live keys and sync again before you launch.', 'kwawingu-tours' )
 				. '</p></div>';
-		} elseif ( Settings::MODE_MIXED === $mode ) {
+		}
+		if ( in_array( $this->settings->get_booking_mode(), array( 'redirect', 'widget' ), true ) && 'off' === get_option( Sync::OPTION_HOSTED_BOOKING, '' ) ) {
+			echo '<div class="notice notice-warning inline"><p>'
+				. esc_html__( 'Your hosted KwaWingu booking pages are switched off, so the Redirect and Widget booking modes send guests to pages that do not take bookings. Choose On-site booking below, or switch the booking engine on in your KwaWingu dashboard.', 'kwawingu-tours' )
+				. '</p></div>';
+		}
+		if ( Settings::MODE_MIXED === $mode ) {
 			echo '<div class="notice notice-error inline"><p>'
 				. esc_html__( 'One API key is a test key and the other a live key. Use two test keys to try the plugin against your KwaWingu sandbox, or two live keys for real bookings.', 'kwawingu-tours' )
 				. '</p></div>';

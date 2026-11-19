@@ -13,6 +13,8 @@ if ( ! defined( 'WP_UNINSTALL_PLUGIN' ) ) {
 delete_option( 'kwawingu_tours_settings' );
 delete_option( 'kwawingu_tours_sync_status' );
 delete_option( 'kwawingu_tours_api_status' );
+delete_option( 'kwawingu_tours_brand' );
+delete_option( 'kwawingu_tours_hosted_booking' );
 delete_transient( 'kwawingu_tours_live_catalog' );
 delete_transient( 'kwawingu_tours_live_catalog_last_good' );
 wp_clear_scheduled_hook( 'kwawingu_tours_sync_cron' );

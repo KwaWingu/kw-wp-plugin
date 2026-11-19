@@ -156,8 +156,8 @@ class Api_Client {
 	 * @return array<string,mixed>
 	 */
 	public function get_site(): array {
-		// Only the sections the sync writes: the full bundle also carries the gallery,
+		// Only the sections the sync reads: the full bundle also carries the gallery,
 		// team, reviews and legal pages, which is megabytes for a large operator.
-		return $this->get( '/site', array( 'include' => 'tours,destinations' ), 30 );
+		return $this->get( '/site', array( 'include' => 'profile,tours,destinations' ), 30 );
 	}
 }

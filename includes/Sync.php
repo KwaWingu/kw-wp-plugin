@@ -96,6 +96,7 @@ class Sync {
 			return $result;
 		}
 		Api_Status::record_success();
+		self::remember_hosted_booking( isset( $site['profile'] ) && is_array( $site['profile'] ) ? $site['profile'] : array() );
 
 		$seen_ids = array();
 
@@ -140,6 +141,24 @@ class Sync {
 		$result['destinations'] = $this->sync_destinations( $destinations );
 
 		return $result;
+	}
+
+	/** Option: whether the operator's hosted KwaWingu booking pages take bookings ('on' / 'off'). */
+	const OPTION_HOSTED_BOOKING = 'kwawingu_tours_hosted_booking';
+
+	/**
+	 * Remembers OperatorProfile.bookingEngineEnabled. Redirect and Widget booking send
+	 * guests to the hosted pages, which do not take bookings while it is off (many
+	 * operators sell only through the API); the settings page warns about that pairing.
+	 *
+	 * @param array<string,mixed> $profile The /site bundle's profile section.
+	 * @return void
+	 */
+	private static function remember_hosted_booking( array $profile ): void {
+		if ( ! array_key_exists( 'bookingEngineEnabled', $profile ) || ! function_exists( 'update_option' ) ) {
+			return;
+		}
+		update_option( self::OPTION_HOSTED_BOOKING, false === $profile['bookingEngineEnabled'] ? 'off' : 'on', false );
 	}
 
 	/** Most /tours pages read when the /site bundle was truncated (1,000 tours). */

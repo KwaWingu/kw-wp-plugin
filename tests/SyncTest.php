@@ -164,6 +164,20 @@ class SyncTest extends TestCase {
         $this->assertSame( array( 78 ), $drafted );
     }
 
+    public function test_remembers_whether_the_hosted_booking_pages_take_bookings(): void {
+        $options = array();
+        Functions\when( 'update_option' )->alias( static function ( $k, $v ) use ( &$options ) { $options[ $k ] = $v; return true; } );
+        Functions\when( 'get_posts' )->justReturn( array() );
+        Functions\when( 'wp_insert_post' )->justReturn( 5 );
+        $api = Mockery::mock( Api_Client::class );
+        $api->shouldReceive( 'get_site' )->once()->andReturn( array(
+            'profile' => array( 'slug' => 'acme', 'bookingEngineEnabled' => false ),
+            'tours'   => array( array( 'id' => 'T1', 'slug' => 'a', 'title' => 'A' ) ),
+        ) );
+        ( new Sync( $api ) )->run();
+        $this->assertSame( 'off', $options['kwawingu_tours_hosted_booking'] );
+    }
+
     public function test_write_meta_stores_rating_and_gallery(): void {
         $saved = array();
         \Brain\Monkey\Functions\when( 'update_post_meta' )->alias( static function ( $id, $key, $val ) use ( &$saved ) {

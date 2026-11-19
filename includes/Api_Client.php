@@ -140,7 +140,10 @@ class Api_Client {
 				$code_string = strtolower( $json['error'] );
 				$message     = (string) ( $json['message'] ?? $message );
 			}
-			throw new Api_Exception( esc_html( $message ), (int) $status, esc_html( $code_string ), is_array( $json ) ? $json : array() );
+			// The decoded body rides along as data (never printed): 409 price_changed carries
+			// the re-priced quote there. The printable parts stay escaped.
+			$error = new Api_Exception( esc_html( $message ), (int) $status, esc_html( $code_string ), is_array( $json ) ? $json : array() );
+			throw $error;
 		}
 
 		if ( ! is_array( $json ) ) {

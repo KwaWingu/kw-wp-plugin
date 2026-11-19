@@ -67,7 +67,7 @@ final class Plugin {
 
 		$api   = new Api_Client( $settings );
 		$media = new Media( $settings );
-		$sync  = new Sync( $api, $media );
+		$sync  = new Sync( $api, $media, $settings );
 
 		// Shared by the block render functions for live price/availability reads.
 		Live_Catalog::set_instance( new Live_Catalog( $api ) );

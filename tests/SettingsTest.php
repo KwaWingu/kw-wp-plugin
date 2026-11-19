@@ -27,6 +27,39 @@ class SettingsTest extends TestCase {
         parent::tearDown();
     }
 
+    public function test_key_mode_reads_the_kwawingu_key_prefix(): void {
+        $this->assertSame( 'test', Settings::key_mode_of( 'kw_pk_test_abc' ) );
+        $this->assertSame( 'test', Settings::key_mode_of( 'kw_sk_test_abc' ) );
+        $this->assertSame( 'live', Settings::key_mode_of( 'kw_pk_live_abc' ) );
+        $this->assertSame( 'live', Settings::key_mode_of( 'legacy-public-key' ) );
+        $this->assertSame( '', Settings::key_mode_of( '' ) );
+    }
+
+    public function test_key_pair_mode(): void {
+        Functions\when( 'get_option' )->justReturn( array( 'public_key' => 'kw_pk_test_a', 'private_key' => 'kw_sk_test_b' ) );
+        $this->assertSame( 'test', ( new Settings() )->key_mode() );
+        $this->assertTrue( ( new Settings() )->is_test_mode() );
+
+        Functions\when( 'get_option' )->justReturn( array( 'public_key' => 'kw_pk_test_a' ) );
+        $this->assertTrue( ( new Settings() )->is_test_mode() );
+
+        Functions\when( 'get_option' )->justReturn( array( 'public_key' => 'kw_pk_live_a', 'private_key' => 'kw_sk_test_b' ) );
+        $this->assertSame( 'mixed', ( new Settings() )->key_mode() );
+        $this->assertFalse( ( new Settings() )->is_test_mode() );
+
+        Functions\when( 'get_option' )->justReturn( array( 'public_key' => 'kw_pk_live_a', 'private_key' => 'kw_sk_live_b' ) );
+        $this->assertSame( 'live', ( new Settings() )->key_mode() );
+    }
+
+    public function test_sanitize_warns_about_a_live_and_a_test_key(): void {
+        Functions\when( '__' )->returnArg();
+        $warned = array();
+        Functions\when( 'add_settings_error' )->alias( static function ( $setting, $code ) use ( &$warned ) { $warned[] = $code; } );
+        $out = ( new Settings() )->sanitize( array( 'slug' => 'acme', 'public_key' => 'kw_pk_live_a', 'private_key' => 'kw_sk_test_b' ) );
+        $this->assertSame( array( 'kwawingu_tours_mixed_keys' ), $warned );
+        $this->assertSame( 'kw_sk_test_b', $out['private_key'] );
+    }
+
     public function test_sanitize_trims_and_defaults(): void {
         $settings = new Settings();
         $out = $settings->sanitize( array(

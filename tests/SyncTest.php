@@ -116,6 +116,54 @@ class SyncTest extends TestCase {
         $this->assertSame( 'draft', $drafted[0]['post_status'] );
     }
 
+    public function test_test_key_sync_never_drafts_live_tours(): void {
+        Functions\when( 'get_option' )->justReturn( array( 'slug' => 'acme', 'public_key' => 'kw_pk_test_a', 'private_key' => 'kw_sk_test_b' ) );
+        Functions\when( 'get_posts' )->alias( static function ( $args ) {
+            if ( isset( $args['meta_query'] ) ) { return array(); }
+            return array( 77, 78 ); // 77 live, 78 from an earlier sandbox sync
+        } );
+        Functions\when( 'get_post_meta' )->alias( static function ( $id, $key, $single ) {
+            if ( 'kwawingu_tours_id' === $key ) { return 77 === $id ? 'LIVE-1' : 'SBX-OLD'; }
+            if ( 'kwawingu_tours_sandbox' === $key ) { return 78 === $id ? '1' : ''; }
+            return '';
+        } );
+        Functions\when( 'wp_insert_post' )->justReturn( 90 );
+        $drafted = array();
+        Functions\when( 'wp_update_post' )->alias( static function ( $args ) use ( &$drafted ) {
+            if ( isset( $args['post_status'] ) ) { $drafted[] = $args['ID']; }
+            return $args['ID'] ?? 0;
+        } );
+        $api = $this->api_returning( array( array( 'id' => 'SBX-1', 'slug' => 'kilimanjaro-machame-7-day', 'title' => 'Kili' ) ) );
+
+        ( new Sync( $api, null, new \KwaWingu\Tours\Settings() ) )->run();
+
+        $this->assertSame( array( 78 ), $drafted );
+    }
+
+    public function test_live_sync_drafts_sandbox_tours_it_no_longer_sees(): void {
+        Functions\when( 'get_option' )->justReturn( array( 'slug' => 'acme', 'public_key' => 'kw_pk_live_a' ) );
+        Functions\when( 'get_posts' )->alias( static function ( $args ) {
+            if ( isset( $args['meta_query'] ) ) { return array(); }
+            return array( 78 );
+        } );
+        Functions\when( 'get_post_meta' )->alias( static function ( $id, $key, $single ) {
+            if ( 'kwawingu_tours_id' === $key ) { return 'SBX-OLD'; }
+            if ( 'kwawingu_tours_sandbox' === $key ) { return '1'; }
+            return '';
+        } );
+        Functions\when( 'wp_insert_post' )->justReturn( 90 );
+        $drafted = array();
+        Functions\when( 'wp_update_post' )->alias( static function ( $args ) use ( &$drafted ) {
+            if ( isset( $args['post_status'] ) ) { $drafted[] = $args['ID']; }
+            return $args['ID'] ?? 0;
+        } );
+        $api = $this->api_returning( array( array( 'id' => 'LIVE-1', 'slug' => 'safari', 'title' => 'Safari' ) ) );
+
+        ( new Sync( $api, null, new \KwaWingu\Tours\Settings() ) )->run();
+
+        $this->assertSame( array( 78 ), $drafted );
+    }
+
     public function test_write_meta_stores_rating_and_gallery(): void {
         $saved = array();
         \Brain\Monkey\Functions\when( 'update_post_meta' )->alias( static function ( $id, $key, $val ) use ( &$saved ) {

@@ -22,6 +22,9 @@ class Sync {
 	const META_ID   = 'kwawingu_tours_id';
 	const META_LOCK = 'kwawingu_tours_content_locked';
 
+	/** Set to '1' on content synced with test keys (from the KwaWingu sandbox). */
+	const META_SANDBOX = 'kwawingu_tours_sandbox';
+
 	/**
 	 * API client instance.
 	 *
@@ -37,14 +40,23 @@ class Sync {
 	private $media;
 
 	/**
+	 * Whether this run reads the KwaWingu sandbox (test keys).
+	 *
+	 * @var bool
+	 */
+	private $sandbox;
+
+	/**
 	 * Initialises the sync service with an API client and optional media handler.
 	 *
-	 * @param Api_Client $api   API client to fetch tour data.
-	 * @param Media|null $media Optional media handler for cover images.
+	 * @param Api_Client    $api      API client to fetch tour data.
+	 * @param Media|null    $media    Optional media handler for cover images.
+	 * @param Settings|null $settings Settings, to know whether test keys are configured.
 	 */
-	public function __construct( Api_Client $api, ?Media $media = null ) {
-		$this->api   = $api;
-		$this->media = $media;
+	public function __construct( Api_Client $api, ?Media $media = null, ?Settings $settings = null ) {
+		$this->api     = $api;
+		$this->media   = $media;
+		$this->sandbox = null !== $settings && $settings->is_test_mode();
 	}
 
 	/**
@@ -238,6 +250,7 @@ class Sync {
 				++$out['updated'];
 			}
 			update_post_meta( $id, self::META_ID, $kwawingu_tours_id );
+			update_post_meta( $id, self::META_SANDBOX, $this->sandbox ? '1' : '' );
 			// The API's slug is what the hosted destination page is addressed by
 			// ({hostedBase}/{operator}/destinations/{slug}); the grid links there.
 			update_post_meta( $id, 'kwawingu_tours_slug', sanitize_title( (string) ( $row['slug'] ?? '' ) ) );
@@ -335,6 +348,7 @@ class Sync {
 	 */
 	private function write_meta( int $post_id, array $tour, string $kwawingu_tours_id ): void {
 		update_post_meta( $post_id, self::META_ID, $kwawingu_tours_id );
+		update_post_meta( $post_id, self::META_SANDBOX, $this->sandbox ? '1' : '' );
 		update_post_meta( $post_id, 'kwawingu_tours_slug', sanitize_title( (string) ( $tour['slug'] ?? '' ) ) );
 		// The API's public "from" price is basePriceAdult; 'price' is kept as a fallback
 		// so an older/summary payload shape still populates the meta.
@@ -425,6 +439,13 @@ class Sync {
 		$count = 0;
 		foreach ( (array) $all as $post_id ) {
 			$kwawingu_tours_id = (string) get_post_meta( (int) $post_id, self::META_ID, true );
+			$from_sandbox      = '1' === (string) get_post_meta( (int) $post_id, self::META_SANDBOX, true );
+			// A test-key sync never drafts live content: trying the sandbox on a live site
+			// must not take the real catalogue down. A live sync drafts sandbox content it
+			// no longer sees, so sample tours do not linger after going live.
+			if ( $this->sandbox && ! $from_sandbox ) {
+				continue;
+			}
 			if ( '' !== $kwawingu_tours_id && ! in_array( $kwawingu_tours_id, $seen_ids, true ) ) {
 				wp_update_post(
 					array(

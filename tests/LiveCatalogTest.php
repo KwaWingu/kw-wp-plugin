@@ -71,6 +71,43 @@ class LiveCatalogTest extends TestCase {
         $this->assertTrue( ( new Live_Catalog( $api ) )->tour( 'kili' )['soldOut'] );
     }
 
+    public function test_private_tour_without_departures_is_not_sold_out(): void {
+        // KwaWingu Safaris (prod, 2026-11-19): 34 of 36 tours are PRIVATE/CUSTOM with
+        // activeDeparturesCount 0. They are booked on a date the guest picks.
+        $rows   = $this->rows();
+        $rows[] = array(
+            'slug'                   => 'private-safari',
+            'basePriceAdult'         => 2480,
+            'currency'               => 'USD',
+            'activeDeparturesCount'  => 0,
+            'supportedBookingModels' => array( 'PRIVATE', 'CUSTOM' ),
+        );
+        $rows[] = array(
+            'slug'                   => 'joining-only',
+            'activeDeparturesCount'  => 0,
+            'supportedBookingModels' => array( 'JOINING' ),
+        );
+        $api = Mockery::mock( Api_Client::class );
+        $api->shouldReceive( 'get' )->andReturn( array( 'data' => $rows ) );
+        $catalog = new Live_Catalog( $api );
+
+        $this->assertNull( $catalog->tour( 'private-safari' )['soldOut'] );
+        $this->assertTrue( $catalog->tour( 'private-safari' )['anyDate'] );
+        $this->assertTrue( $catalog->tour( 'joining-only' )['soldOut'] );
+    }
+
+    public function test_follows_has_more_across_pages(): void {
+        $api = Mockery::mock( Api_Client::class );
+        $api->shouldReceive( 'get' )->once()->with( '/tours', array( 'size' => 100 ), 5 )
+            ->andReturn( array( 'data' => $this->rows(), 'page' => 0, 'size' => 100, 'total' => 3, 'hasMore' => true ) );
+        $api->shouldReceive( 'get' )->once()->with( '/tours', array( 'size' => 100, 'page' => 1 ), 5 )
+            ->andReturn( array( 'data' => array( array( 'slug' => 'zanzibar', 'basePriceAdult' => 300, 'currency' => 'USD' ) ), 'hasMore' => false ) );
+
+        $catalog = new Live_Catalog( $api );
+        $this->assertSame( 300, $catalog->tour( 'zanzibar' )['price'] );
+        $this->assertSame( 1250000, $catalog->tour( 'serengeti' )['price'] );
+    }
+
     public function test_one_upstream_call_serves_the_whole_page(): void {
         $api = Mockery::mock( Api_Client::class );
         $api->shouldReceive( 'get' )->once()->andReturn( array( 'data' => $this->rows() ) );

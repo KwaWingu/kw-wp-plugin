@@ -45,9 +45,22 @@ class Live_Catalog {
 	const LAST_GOOD_TTL = 86400;
 
 	/**
-	 * Tours fetched per request. Matches the API's page size ceiling for the listing.
+	 * Tours fetched per request. Matches the API's page size ceiling for the listing
+	 * (ApiPaging.MAX_SIZE: a larger size is refused with 400 invalid_request).
 	 */
 	const PAGE_SIZE = 100;
+
+	/**
+	 * Most pages read per refresh (500 tours). Bounds a render-time refresh while
+	 * still covering a catalogue far larger than any operator has today.
+	 */
+	const MAX_PAGES = 5;
+
+	/**
+	 * Booking models a guest can book on a date they choose, with no scheduled
+	 * departure (the hosted booking page's "Start on any date you choose").
+	 */
+	const ANY_DATE_MODELS = array( 'PRIVATE', 'GROUP' );
 
 	/**
 	 * Request timeout, in seconds. This call sits in front of a page render, so it
@@ -153,22 +166,33 @@ class Live_Catalog {
 		$map = array();
 		$ok  = false;
 		try {
-			$response = $this->api->get( '/tours', array( 'size' => self::PAGE_SIZE ), self::TIMEOUT );
-			$rows     = array();
-			if ( isset( $response['data'] ) && is_array( $response['data'] ) ) {
-				$rows = $response['data'];
-			} elseif ( isset( $response['tours'] ) && is_array( $response['tours'] ) ) {
-				$rows = $response['tours'];
-			}
-			foreach ( $rows as $row ) {
-				if ( ! is_array( $row ) ) {
-					continue;
+			// GET /tours is paged ({ data, page, size, total, hasMore }); follow hasMore so an
+			// operator with more than one page of tours still gets live prices on all of them.
+			for ( $page = 0; $page < self::MAX_PAGES; $page++ ) {
+				$query = array( 'size' => self::PAGE_SIZE );
+				if ( $page > 0 ) {
+					$query['page'] = $page;
 				}
-				$slug = (string) ( $row['slug'] ?? '' );
-				if ( '' === $slug ) {
-					continue;
+				$response = $this->api->get( '/tours', $query, self::TIMEOUT );
+				$rows     = array();
+				if ( isset( $response['data'] ) && is_array( $response['data'] ) ) {
+					$rows = $response['data'];
+				} elseif ( isset( $response['tours'] ) && is_array( $response['tours'] ) ) {
+					$rows = $response['tours'];
 				}
-				$map[ $slug ] = self::normalise( $row );
+				foreach ( $rows as $row ) {
+					if ( ! is_array( $row ) ) {
+						continue;
+					}
+					$slug = (string) ( $row['slug'] ?? '' );
+					if ( '' === $slug ) {
+						continue;
+					}
+					$map[ $slug ] = self::normalise( $row );
+				}
+				if ( empty( $response['hasMore'] ) || empty( $rows ) ) {
+					break;
+				}
 			}
 			$ok = true;
 			if ( function_exists( 'set_transient' ) ) {
@@ -224,13 +248,35 @@ class Live_Catalog {
 
 		return array(
 			'price'            => null !== $price ? (int) round( (float) $price ) : null,
+			'anyDate'          => self::books_any_date( $row ),
 			'currency'         => (string) ( $row['currency'] ?? '' ),
 			'activeDepartures' => $active,
 			'nextDeparture'    => $next,
 			// Unknown (null) is not the same as sold out: only say sold out when the API
-			// actually told us there is nothing to sell.
-			'soldOut'          => ( null !== $active && 0 === $active ) ? true : null,
+			// actually told us there is nothing to sell. A PRIVATE or GROUP tour is booked
+			// on a date the guest picks, so having no scheduled departure is normal for it:
+			// it is never "sold out" (most private-safari catalogues have no departures).
+			'soldOut'          => ( null !== $active && 0 === $active && ! self::books_any_date( $row ) ) ? true : null,
 		);
+	}
+
+	/**
+	 * Whether a tour row can be booked on a date the guest chooses.
+	 *
+	 * @param array<string,mixed> $row Tour row from the API.
+	 * @return bool
+	 */
+	public static function books_any_date( array $row ): bool {
+		$models = $row['supportedBookingModels'] ?? array();
+		if ( ! is_array( $models ) ) {
+			return false;
+		}
+		foreach ( $models as $model ) {
+			if ( in_array( strtoupper( (string) $model ), self::ANY_DATE_MODELS, true ) ) {
+				return true;
+			}
+		}
+		return false;
 	}
 
 	/**

@@ -66,16 +66,18 @@ On sites with **full-page caching** (a CDN or a page cache plugin), the nonce is
 
 ## When the API refuses a request
 
-The Developer API is a paid, per-operator add-on, so a refusal is usually something only the site owner can fix. The plugin separates the two audiences:
+API access is a paid part of the operator's KwaWingu account (included in Professional, or bought separately), so a refusal is usually something only the site owner can fix. The plugin separates the two audiences (codes as of the API on 2026-11-19):
 
 | API answer | Site owner sees (wp-admin) | Visitor sees |
 |---|---|---|
-| `403 api_access_required` (plan does not include API access, or it lapsed) | Site-wide notice naming the fix, with a link to the KwaWingu dashboard | Synced tour content as normal; interactive blocks show "Online booking is not available at the moment" |
-| `401 api_key_required` / `api_key_invalid` | Site-wide notice: check the public API key in Settings | Same as above |
-| `403 api_key_scope_missing` | Site-wide notice: the key lacks the scope (private key for on-site booking) | Same as above |
-| `404 not_found` | Site-wide notice: check the operator slug | Same as above |
+| `403 api_access_required` (API access not active, or lapsed) | Site-wide notice naming the fix, linking to Settings, API keys in the KwaWingu dashboard | Synced tour content as normal; interactive blocks show "Online booking is not available at the moment" |
+| `402 plan_required` (no KwaWingu plan in force; also the `{"error":"PLAN_REQUIRED"}` body) | Site-wide notice, linking to Billing in the KwaWingu dashboard | Same as above |
+| `401 api_key_required` / `api_key_invalid` | Site-wide notice: check the keys (and do not mix a test and a live key) | Same as above |
+| `403 api_key_scope_missing` / `publishable_key_read_only` / `test_mode_unsupported` / `demo_read_only` | Site-wide notice: the key cannot do this (a `kw_pk_` key in the private field is named as such) | Same as above |
+| `404 not_found` | Site-wide notice: check the operator slug, or the KwaWingu account is not active | Same as above |
 | `429 rate_limited`, `5xx`, unreachable | Notice on the plugin's settings page only ("nothing to do") | The last live prices/availability the API returned (kept up to a day), retried a minute later; interactive blocks say "busy right now, try again" |
-| Business refusals (`price_changed`, `hold_unavailable`, …) | — | The API's own message, verbatim |
+| `409 price_changed`, `quote_expired`, `400 quote_required`, `409 policies_changed` | (none) | A guest sentence saying what to do; `price_changed` also hands the new quote to the form |
+| Other business refusals (`conflict` "Not enough seats…", `hold_unavailable`, `nothing_due`, `payment_unavailable`, `test_phone_required`, …) | (none) | The API's own message, verbatim |
 
 The notice clears itself on the next successful call. Logged-in administrators using an interactive block on the front end also get the owner sentence in the proxy error's `data.owner_message`.
 

@@ -4,7 +4,7 @@ Tags: tours, travel, tour operator, booking, safari
 Requires at least: 6.2
 Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 1.14.3
+Stable tag: 1.15.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -14,9 +14,11 @@ Build a tour-operator website fast on your KwaWingu Tours data. Sync your catalo
 
 KwaWingu Tours turns your KwaWingu operator account into a fast, SEO-friendly WordPress site. It syncs your tour catalog into native WordPress content (Tours & Destinations), gives you blocks and a one-click setup wizard, and lets guests book — without you maintaining a separate site.
 
-**Requires a KwaWingu Tours operator account with the Developer API add-on enabled.** This plugin is a free, open-source client for that service: it connects to the KwaWingu Tours Developer API using your operator slug and API key, and it does nothing without them. The Developer API is a paid add-on on your KwaWingu account, in the same way a payment-gateway plugin needs a merchant account. The plugin itself has no paid tiers, licence keys, trials or locked features — every block, shortcode and setting it ships works the moment your account's API access is on. Whether your account has API access is decided by the KwaWingu servers, never by this plugin: when access is off, the API answers `403 api_access_required`, your synced tours keep showing, and wp-admin shows you one notice with the fix.
+**Requires a KwaWingu Tours operator account with API access.** This plugin is a GPL-licensed, open-source client for that service: it connects to the KwaWingu Tours Developer API using your operator slug and API keys, and it does nothing without them. API access is a paid part of your KwaWingu account (included in the Professional plan, or bought separately), in the same way a payment-gateway plugin needs a merchant account. The plugin itself has no paid tiers, licence keys, trials or locked features: every block, shortcode and setting it ships works the moment your account's API access is on. Whether your account has API access is decided by the KwaWingu servers, never by this plugin: when access is off, the API answers `403 api_access_required`, your synced tours keep showing, and wp-admin shows you one notice with the fix.
 
-**What it does that a generic tour or booking plugin does not:** it does not ask you to maintain a second copy of your tours in WordPress. Your catalog, prices, departures, seat availability, reviews, destinations and brand colours live in your KwaWingu operator account — where your OTA channels and payment gateway already are — and this plugin mirrors them into native WordPress content, reads prices and availability live on every page view, and hands the booking and mobile-money payment to your account so a seat sold on your site is the same seat sold everywhere else.
+Your KwaWingu account also issues test keys (`kw_pk_test_`, `kw_sk_test_`). With them the plugin talks to a private sandbox of your account (sample tours, bookings that are never real, scripted test payments), so you can build and check the site before you switch to live keys.
+
+**What it does that a generic tour or booking plugin does not:** it does not ask you to maintain a second copy of your tours in WordPress. Your catalog, prices, departures, seat availability, reviews, destinations and brand colours live in your KwaWingu operator account, where your OTA channels and payment gateway already are, and this plugin mirrors them into native WordPress content, reads prices and availability live on every page view, and hands the booking and the payment to your account (through your own payment gateway) so a seat sold on your site is the same seat sold everywhere else.
 
 **What you get:**
 
@@ -24,7 +26,7 @@ KwaWingu Tours turns your KwaWingu operator account into a fast, SEO-friendly Wo
 * **Blocks with editor UI** — Tours Grid, Tour Detail, Featured Tours, Book Button, Reviews, Destinations, Search, Trip Calculator, and Booking. Each has a live preview and sidebar controls in the block editor. Classic-theme shortcodes included.
 * **Brand-true styles** — blocks are styled with your KwaWingu brand colours out of the box.
 * **One-click setup wizard** — auto-brands from your profile, scaffolds starter pages (Home, Tours, About, Contact), and imports your tours.
-* **Three booking modes** — *Redirect* (send guests to your hosted KwaWingu booking page), *Widget* (embed the KwaWingu booking widget), or *On-site* (a full in-page booking + mobile-money payment flow). Your API keys never reach the browser — a same-origin server-side proxy holds them.
+* **Three booking modes**: *Redirect* (send guests to your hosted KwaWingu booking page), *Widget* (embed the KwaWingu booking widget), or *On-site* (a full in-page booking and payment flow: scheduled departures, private and group trips on a date the guest picks, accommodation levels, and payment through your own gateway). Your API keys never reach the browser: a same-origin server-side proxy holds them.
 * **SEO** — JSON-LD (Product / AggregateRating) + Open Graph on tour pages; local media for fast pages.
 * **Internationalization** — translation-ready (`.pot` included).
 
@@ -32,28 +34,32 @@ KwaWingu Tours turns your KwaWingu operator account into a fast, SEO-friendly Wo
 
 1. Install from **Plugins → Add New** (search "KwaWingu Tours"), or upload the plugin zip, or `git clone` https://github.com/KwaWingu/kw-wp-plugin into `wp-content/plugins/kwawingu-tours` (no build step is needed — the compiled block bundles are committed).
 2. Activate the plugin.
-3. Go to **Settings → KwaWingu Tours**, enter your operator slug + public API key, choose a booking mode, and save. (Enable API access in your KwaWingu dashboard first — it is a paid add-on: without an active Developer API entitlement every API call answers `403 api_access_required` and the plugin tells you so in wp-admin.)
-   * The **public API key** is a *publishable* key (`kw_pk_…`). KwaWingu only issues one with an **allowed origin**, so enter your WordPress site address (e.g. `https://www.example.com`) as the allowed origin when you create it in Dashboard → Developers.
-   * The **private API key** (`kw_sk_…`) is only needed for the Inquiry Form and on-site booking. Grant it the `inquiries:write`, `quotes:write`, `bookings:write`, `payments:write` and `bookings:read` scopes.
+3. Go to **Settings → KwaWingu Tours**, enter your operator slug and API keys, choose a booking mode, and save. Create the keys in your KwaWingu dashboard under **Settings, API keys**. Live keys need API access on your KwaWingu account: without it every API call answers `403 api_access_required` and the plugin tells you so in wp-admin. To try the plugin first, use the **Test** keys from the same page: they reach your private KwaWingu sandbox.
+   * The **public API key** is a *publishable* key (`kw_pk_…`). Grant it `site:read`, `profile:read`, `tours:read`, `availability:read`, `departures:read`, `calculator:read` and `bookings:read`. If KwaWingu asks for an allowed origin, enter your WordPress site address (e.g. `https://www.example.com`).
+   * The **private API key** (`kw_sk_…`) is only needed for the Inquiry Form and on-site booking. Grant it the `inquiries:write`, `quotes:write`, `bookings:write` and `payments:write` scopes.
+   * Use two live keys or two test keys, never one of each: the settings page warns about a mixed pair.
 4. Go to **Settings → KwaWingu Setup** and click **Build my site**.
 5. Visit your site.
 
 == Frequently Asked Questions ==
 
 = Do I need a KwaWingu account? =
-Yes. This plugin is a client for the KwaWingu Tours platform (https://tours.kwawingu.com) and has no standalone mode. You need an operator account with the Developer API add-on enabled, and your operator slug + public API key. Without them the plugin activates but has nothing to show.
+Yes. This plugin is a client for the KwaWingu Tours platform (https://tours.kwawingu.com) and has no standalone mode. You need an operator account, your operator slug and API keys: live keys need API access on the account, test keys reach its private sandbox. Without them the plugin activates but has nothing to show.
+
+= Can I try it before going live? =
+Yes, with the test keys from your KwaWingu dashboard (Settings, API keys, Test). The plugin then syncs the sandbox's sample tours and the on-site booking form books in the sandbox: no guest is emailed and no money moves. Pay with +255700000001 (paid at once), +255700000002 (fails) or +255700000003 (stays pending). A test-key sync never drafts your live tours; switch to live keys and sync again before you launch.
 
 = Is the plugin itself paid? Does it lock any feature behind a plan? =
-No. The plugin is free and GPL-licensed, and nothing in it is disabled by a plan, licence key, trial period or usage quota. It connects to your paid KwaWingu Developer API, similar to how a payment-gateway plugin connects to your paid payment account. The only entitlement check is the one the KwaWingu API itself makes on every request; the plugin merely reports the API's answer (a 403) to the site owner and keeps your already-synced tours online.
+No. The plugin is free and GPL-licensed, and nothing in it is disabled by a plan, licence key, trial period or usage quota. It connects to the API access of your KwaWingu account, a paid part of that service, similar to how a payment-gateway plugin connects to your paid payment account. The only entitlement check is the one the KwaWingu API itself makes on every request; the plugin merely reports the API's answer (a 403) to the site owner and keeps your already-synced tours online.
 
-= What happens if my Developer API add-on lapses? =
-Your synced tour and destination posts stay published, editable and indexable. Live prices, availability, search, the calculator and on-site booking pause with a visitor-safe "not available at the moment" message, and administrators see one notice in wp-admin linking to the dashboard page where the add-on is enabled. Nothing is deleted.
+= What happens if API access on my KwaWingu account lapses? =
+Your synced tour and destination posts stay published, editable and indexable. Live prices, availability, search, the calculator and on-site booking pause with a visitor-safe "not available at the moment" message, and administrators see one notice in wp-admin linking to the dashboard page where API access is renewed (Settings, API keys). Nothing is deleted.
 
 = Are my API keys safe? =
 Yes. Keys are stored server-side and never sent to the browser. Interactive features (search, calculator, on-site booking) call a same-origin, nonce-protected WordPress REST endpoint that forwards to the KwaWingu API on the server. The private key is only used for booking writes, server-side.
 
 = Which booking mode should I use? =
-Start with **Redirect** — zero setup, always-correct availability, payment handled by KwaWingu. Use **Widget** to embed booking in a page, or **On-site** for a fully in-page booking + mobile-money flow (needs your private key configured).
+Start with **Redirect**: zero setup, always-correct availability, payment handled by your hosted KwaWingu booking page. Use **Widget** to embed booking in a page, or **On-site** for a fully in-page booking and payment flow (needs your private key configured). Redirect and Widget need the hosted booking pages switched on in your KwaWingu account; the settings page warns you when they are off.
 
 = Will it work with my theme? =
 Yes. Blocks are theme-agnostic and server-rendered; classic themes can use the `[kwawingu_*]` shortcodes.
@@ -81,13 +87,15 @@ Tour content re-syncs automatically (hourly by default; configurable), via a "Sy
 
 This plugin is a client for the KwaWingu Tours platform, operated by KwaWingu (https://tours.kwawingu.com). It cannot work without it. Every external endpoint it talks to is listed here, with what is sent and when. Terms of service: https://tours.kwawingu.com/legal/terms — Privacy policy: https://tours.kwawingu.com/legal/privacy
 
-**1. KwaWingu Tours Developer API** — `https://tours.kwawingu.com/api/v1/{your-operator-slug}/…` (server-to-server, from your WordPress host). Used for: catalog sync (tours, destinations, reviews, branding), live prices and availability when a tour is displayed (reused for 60 seconds), tour search and the trip calculator, and — in on-site booking mode or with the Inquiry Form — creating bookings, quotes, inquiries and starting a payment. Data sent: your public or private API key in a request header, the operator slug, and the parameters of the request. Catalog sync and price reads carry no visitor data. Search and the calculator send only what the visitor typed into the form (search text, party size, dates). On-site booking and the Inquiry Form send the guest details the visitor enters (name, email, phone, nationality, message, chosen departure and add-ons) to your own KwaWingu account so the booking or inquiry exists there. Visitors reach the API only through a same-origin WordPress REST proxy on your site; the visitor's browser never contacts the API and never sees your keys.
+**1. KwaWingu Tours Developer API**: `https://tours.kwawingu.com/api/v1/{your-operator-slug}/…` (server-to-server, from your WordPress host). Used for: catalog sync (profile, tours and destinations; branding in the setup wizard), live prices and availability when a tour is displayed (reused for 60 seconds), tour search and the trip calculator, and, in on-site booking mode or with the Inquiry Form, creating bookings, quotes, inquiries and starting a payment. Data sent: your public or private API key in a request header, the operator slug, and the parameters of the request. Catalog sync and price reads carry no visitor data. Search and the calculator send only what the visitor typed into the form (search text, party size, dates). On-site booking and the Inquiry Form send the guest details the visitor enters (name, email, phone, message, chosen departure or start date, party size and accommodation level) to your own KwaWingu account so the booking or inquiry exists there. Visitors reach the API only through a same-origin WordPress REST proxy on your site; the visitor's browser never contacts the API and never sees your keys.
 
-**2. Hosted booking pages and widget** — `https://tours.kwawingu.com/{your-operator-slug}/…` (from the visitor's browser). In *Redirect* mode, "Book" links send the visitor to your hosted booking page; destination cards link to your hosted destination pages. In *Widget* mode, the plugin loads KwaWingu's own embed script `https://tours.kwawingu.com/widget.js` on pages where a Book Button is placed; it is served by the same service and renders your booking flow in the page. Data sent: the ordinary browser request (IP address, user agent, referrer) plus your operator slug and the tour slug in the URL or as data attributes. No script is loaded from anywhere else, and none is loaded in *Redirect* or *On-site* mode.
+**2. Hosted booking pages and widget**: `https://tours.kwawingu.com/{your-operator-slug}/…` (from the visitor's browser). In *Redirect* mode, "Book" links send the visitor to your hosted booking page; destination cards link to your hosted destination pages. In *Widget* mode, the plugin loads KwaWingu's own embed script `https://tours.kwawingu.com/widget.js` on pages where a Book Button is placed; it is served by the same service and renders your booking flow in the page. Data sent: the ordinary browser request (IP address, user agent, referrer) plus your operator slug and the tour slug in the URL or as data attributes. No script is loaded from anywhere else, and none is loaded in *Redirect* or *On-site* mode.
 
-**3. Cloudflare Images (KwaWingu's image CDN)** — `https://imagedelivery.net/…` (server-to-server, during catalog sync only). Tour cover and gallery photos in your catalog are hosted there; the sync downloads them once into your WordPress media library so your pages serve them from your own domain. Data sent: the image URL request from your server. No visitor data; nothing is loaded from imagedelivery.net in a visitor's browser.
+**3. Cloudflare Images (KwaWingu's image CDN)**: `https://imagedelivery.net/…` (server-to-server, during catalog sync only). Tour cover and gallery photos in your catalog are hosted there; the sync downloads them once into your WordPress media library so your pages serve them from your own domain. Data sent: the image URL request from your server. No visitor data; nothing is loaded from imagedelivery.net in a visitor's browser.
 
-**4. Inbound: instant resync** — KwaWingu can call this site's `POST /wp-json/kwawingu/v1/resync` endpoint (signed with the secret shown in Settings → KwaWingu Tours) to trigger a catalog sync a few seconds after you edit a tour. It carries no visitor data.
+**4. Your payment gateway's payment page (on-site booking only)**: after an on-site booking, KwaWingu starts the payment with the payment gateway you connected to your own KwaWingu account. With a mobile-money gateway (Snippe) the guest approves a prompt on their phone and stays on your site. With Pesapal, DPO or PayPal, KwaWingu returns that gateway's payment page and the plugin sends the guest's browser there to pay (only `https` addresses are followed). Data sent: the ordinary browser request; the payment itself is between the guest and your gateway. The gateway's own terms and privacy policy apply.
+
+**5. Inbound: instant resync**: KwaWingu can call this site's `POST /wp-json/kwawingu/v1/resync` endpoint (signed with the secret shown in Settings → KwaWingu Tours) to trigger a catalog sync a few seconds after you edit a tour. It carries no visitor data.
 
 Nothing is sent to KwaWingu on activation, and the plugin contains no analytics, telemetry or tracking of any kind. Guest booking confirmations are emailed by KwaWingu from your account; the optional owner notification is sent by your own WordPress install with `wp_mail()`.
 
@@ -96,6 +104,21 @@ Nothing is sent to KwaWingu on activation, and the plugin contains no analytics,
 The editor block bundles under `build/` are compiled with `@wordpress/scripts` from the readable sources under `blocks/*/index.js` and `blocks/*/edit.js`, which ship in the plugin. The full development repository, build instructions and test suite are public at https://github.com/KwaWingu/kw-wp-plugin (`npm ci && npm run build`).
 
 == Changelog ==
+
+= 1.15.0 =
+Brought up to date with the current KwaWingu Tours Developer API, checked call by call against the API and live read-only requests.
+
+* **On-site booking books private and group trips.** Most safari catalogues sell PRIVATE trips on a date the guest picks, with no scheduled departures, and the form only offered departures. It now follows each tour's booking models: a departure for joining tours, a start date for private and group trips, an accommodation level for tiered rate cards (e.g. Budget, Mid-range, Luxury), and an on-request note for tours that are only quoted.
+* **The guest pays the price they were shown.** The booking carries the `quoteId` of the live quote, and a price change while booking shows the new total instead of a generic error. Each attempt sends an `Idempotency-Key`, so a double click never books twice.
+* **Payment through your own gateway.** When your gateway has a payment page (Pesapal, DPO, PayPal), the guest is taken there; Snippe stays a phone prompt.
+* **Fix: private and group tours were shown as "Sold out"** on every grid and tour page (they have no scheduled departures by design).
+* **Fix: brand colours were never applied** (the profile fields are `brandPrimaryColor` / `brandAccentColor`).
+* **Fix: catalogues over 200 tours lost the rest at every sync**; over 100 tours lost live prices. Both are read in full now, and the sync never drafts a tour it could not see.
+* Availability Calendar and the departure picker read live availability (stop-sell dates and your minimum notice applied).
+* **Test mode.** Test keys (`kw_pk_test_`, `kw_sk_test_`) reach your private KwaWingu sandbox; the settings page and the booking form say so and list the test payment numbers, and a test-key sync never drafts live tours.
+* Current refusals: `402 plan_required`, `publishable_key_read_only` and `test_mode_unsupported` are reported to the site owner with the fix; notices link to Settings, API keys (or Billing) in your KwaWingu dashboard.
+* The settings page warns when Redirect or Widget would send guests to hosted booking pages that are switched off.
+* Uninstall also removes the stored brand and hosted-booking state.
 
 = 1.14.3 =
 * WordPress.org review round 1. Every plugin identifier now carries the full `kwawingu_tours_` prefix (options, transients, cron hooks, post meta, post types, admin-post actions, script/style handles, constants, JS globals); the old 3-character `kwt_` prefix is gone. Brand colours are now attached through `wp_add_inline_style()` on the block stylesheet instead of a hand-printed `<style>` tag, and the JSON-LD block is emitted with `wp_print_inline_script_tag()`.
@@ -204,6 +227,9 @@ Found by running the plugin end-to-end against a real KwaWingu backend (WordPres
 * Initial release: settings, API client, Tours/Destinations post types, and scheduled catalog sync.
 
 == Upgrade Notice ==
+
+= 1.15.0 =
+Matches the current KwaWingu API: private and group trips book on-site, no more false "Sold out", brand colours apply, test keys supported. Run Sync once after updating.
 
 = 1.14.3 =
 Identifier prefix rename and hardened booking-route authorization for the WordPress.org review. No action needed on a fresh install.

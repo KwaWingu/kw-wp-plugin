@@ -1,28 +1,76 @@
 # Booking modes
 
-Choose a mode in **Settings → KwaWingu Tours → Booking mode**.
+Choose a mode in **Settings → KwaWingu Tours → Booking mode**. Checked against the KwaWingu Tours
+API and booking engine v2 on 2026-11-19 (plugin 1.15.0).
 
-## Redirect (available now)
-Book buttons link to your hosted KwaWingu booking page:
-`https://tours.kwawingu.com/{your-slug}/tours/{tour-slug}`. Availability, the booking steps, and payment (Snippe) are handled by KwaWingu — nothing to maintain on your site, and seat counts are always correct.
+## Redirect
+Book buttons link to the tour page of your hosted KwaWingu booking engine:
+`https://tours.kwawingu.com/{your-slug}/tours/{tour-slug}`. A first-party host (for example
+`safaris.kwawingu.com`) or a custom domain is reached from there with one redirect, so the link
+never needs to change. The tour page carries the v2 checkout (Your trip, Your details, Review & pay)
+and the payment through the gateway connected to your KwaWingu account (Snippe, Pesapal, DPO or
+PayPal). Nothing to maintain on your site, and seat counts are always correct.
 
-## Widget (available now)
-Embeds the KwaWingu booking widget in a page so guests complete their booking without leaving your site. The widget is served from KwaWingu's CDN and mounted into a page element by a small inline script. Availability and payment are handled by KwaWingu; no booking state is stored in WordPress. To enable this mode, choose **Widget** in Settings → KwaWingu Tours → Booking mode — the plugin inserts the correct embed code into your tour pages automatically.
+## Widget
+Embeds KwaWingu's own `widget.js` (`https://tours.kwawingu.com/widget.js`) next to the Book Button:
+a "Book Now" button that opens your hosted booking engine in an overlay. The embed carries
+`data-operator` and `data-tour`; the current `widget.js` opens your storefront (`/{slug}?widget=1`)
+and does not yet read `data-tour`, so the guest picks the tour inside the overlay (a KwaWingu-side
+change, listed in the 1.15.0 report). Availability and payment are handled by KwaWingu; no booking
+state is stored in WordPress.
 
-## On-site via API (available now — requires private key)
-A fully in-site booking + payment flow using the KwaWingu REST proxy. Requires your **private API key** (stored server-side in Settings, never exposed to visitors). The browser calls a same-origin WordPress REST endpoint (`/wp-json/kwawingu/v1/`) that forwards requests to the KwaWingu API — your key never reaches the browser. Payment is completed through Snippe (mobile money push). No card data touches WordPress.
+**Redirect and Widget need the hosted booking pages switched on** in your KwaWingu account. Many
+operators sell only through the API with them off; the sync remembers
+`OperatorProfile.bookingEngineEnabled` and the settings page warns when Redirect or Widget would send
+guests to pages that do not take bookings.
 
-As of v1.1.0, the on-site booking form loads **real departures** from the live API so guests select an actual available departure date, and a **live price** is fetched from the API before the guest proceeds to payment. This ensures seat counts and pricing are always accurate.
+## On-site via API (requires the private key)
+A fully in-site booking and payment flow through the plugin's REST proxy (`/wp-json/kwawingu/v1/`).
+Your keys stay on the server; the browser only talks to your own site.
 
-After "Book & pay" the form polls the booking until a payment lands. Since v1.14.1 it identifies the guest with the **portal token** the API returns when the booking is created (`BookingResult.portalToken`), sent as the `X-Portal-Token` header through the proxy (`GET /wp-json/kwawingu/v1/booking?ref=…`) — never in a query string, so it stays out of access logs and Referer headers. The deprecated `?email=` lookup (API Sunset 2027-07-01) is used only when a response carried no token. "Payment received" means the balance has dropped below the total (`balanceAmountMinor` < `totalAmountMinor`); the booking `status` alone is not used, because a booking is `CONFIRMED` before any money arrives.
+What the form offers follows the tour's synced `supportedBookingModels`:
 
-To enable: choose **On-site** in Settings → KwaWingu Tours → Booking mode and enter your **Private API key**.
+| Booking model | Form | Sent to the API |
+|---|---|---|
+| `JOINING` | Departure picker, from `GET /tours/{slug}/availability` (stop-sell dates and your minimum notice left out; `/departures` is the fallback) | `departureId` |
+| `PRIVATE` / `GROUP` | Start date (any future date) | `date` + `bookingModel` (the API requires both without a departure) |
+| both | Departure picker **or** own start date; the last one touched wins | either of the above |
+| `CUSTOM` only | No form: "priced on request", send an enquiry instead | nothing |
+
+A tour with an accommodation-level rate card (`accommodationTiers`, e.g. Budget, Mid-range, Luxury)
+also gets a level picker, sent as `accommodationTier`.
+
+The flow:
+
+1. Every change re-prices with `POST /quote` (private key, `quotes:write`) and keeps its `quoteId`.
+2. "Book & pay" sends `POST /bookings` with that `quoteId`, so the guest is charged the total they
+   saw or the API refuses with `409 price_changed`; the form then shows the new total and holds the
+   guest to it on the next press. Each attempt carries an `Idempotency-Key` header (reused for a
+   retry of the same attempt), so a double click or a network retry never books twice.
+3. `POST /bookings/{ref}/payment-intent` starts the payment with the gateway connected to your
+   KwaWingu account. A mobile-money push (Snippe) answers `paymentUrl: null` and the guest approves
+   on their phone; Pesapal, DPO and PayPal answer with their payment page and the guest is sent there
+   (https only). Before the intent, the proxy proves the browser owns the booking with a
+   portal-token lookup.
+4. The form polls the booking with the **portal token** (`BookingResult.portalToken`, sent as the
+   `X-Portal-Token` header, never a query string) until the balance drops below the total
+   (`balanceAmountMinor` < `totalAmountMinor`; the `status` alone is not used, a booking is
+   `CONFIRMED` before money arrives), then links to the guest portal.
+
+To enable: choose **On-site** and enter the **Private API key** (`kw_sk_`, scopes `quotes:write`,
+`bookings:write`, `payments:write`, `inquiries:write`). The public key needs `bookings:read` for the
+portal-token lookups, plus `availability:read` / `departures:read`.
+
+### Test mode
+With test keys (`kw_pk_test_`, `kw_sk_test_`) every call reaches your account's private sandbox.
+The form shows a test-mode note: pay with `+255700000001` (paid at once), `+255700000002` (fails) or
+`+255700000003` (stays pending); any other number is refused with `test_phone_required`.
 
 ### Operator notifications and lead capture (v1.8.0+)
 
-When a guest completes an on-site booking you can receive an email notification and have the guest's details saved as a **Lead** (custom post type `kwt_lead`) in your WordPress admin. Both behaviours are optional and controlled by toggles in **Settings → KwaWingu Tours**:
+When a guest completes an on-site booking you can receive an email notification and have the guest's details saved as a **Lead** (custom post type `kwawingu_lead`) in your WordPress admin. Both behaviours are optional and controlled by toggles in **Settings → KwaWingu Tours**:
 
-- **Operator notification email** — sent to the address configured in Settings (falls back to the WordPress admin email). Contains the booking reference, tour name, guest name, email, and phone.
-- **Save lead in WordPress** — creates a `kwt_lead` post with the guest email, phone, tour name, and booking reference stored as post meta. Find leads under **Leads** in the WordPress admin.
+- **Operator notification email**: sent to the address configured in Settings (falls back to the WordPress admin email). Contains the booking reference, tour name, guest name, email, and phone.
+- **Save lead in WordPress**: creates a `kwawingu_lead` post with the guest email, phone, tour name, and booking reference stored as post meta. Find leads under **Leads** in the WordPress admin.
 
-**Guest confirmations are still sent by KwaWingu** — this plugin never emails the guest directly. The notification and lead capture are operator-only features.
+**Guest confirmations are still sent by KwaWingu**: this plugin never emails the guest directly. The notification and lead capture are operator-only features.

@@ -1,4 +1,44 @@
-# WordPress.org submission — KwaWingu Tours 1.14.2
+# WordPress.org submission — KwaWingu Tours 1.15.0
+
+## 0. 1.15.0 re-check (2026-11-19)
+
+1.15.0 brings the plugin up to the current KwaWingu Tours Developer API (see the changelog in
+`readme.txt` and `docs/booking-modes.md`). The release zip was checked again the same way as the
+first submission:
+
+```
+# fresh WordPress 7.1.5 (wordpress:latest + mariadb:11, no published ports), Plugin Check 2.2.0
+$ wp plugin install /dist/kwawingu-tours-1.15.0.zip --activate
+$ wp plugin check kwawingu-tours --format=table --include-experimental
+Success: Checks complete. No errors found.
+$ wp plugin check kwawingu-tours --format=table --categories=plugin_repo
+Success: Checks complete. No errors found.
+```
+
+36 checks (experimental included), 0 errors, 0 warnings (`--format=json` returns no rows). Zip:
+`dist/kwawingu-tours-1.15.0.zip`, 119 files, 137 KB, top-level folder `kwawingu-tours/`, built from
+the git-tracked files minus `.distignore`. The settings page renders for an administrator (live and
+test keys), the front page answers 200, and `wp-content/debug.log` (`WP_DEBUG_LOG` on) stayed empty.
+
+One finding on the way, fixed before the final run: `WordPress.Security.EscapeOutput.ExceptionNotEscaped`
+on `includes/Api_Client.php`, because the decoded error body was passed to `throw new Api_Exception(…)`
+(it carries the re-priced quote of a `409 price_changed`). The body is data, never printed; the
+exception is now built into a variable and thrown, and its message and code stay escaped.
+
+What changed for the 18 guidelines:
+
+| # | Change in 1.15.0 | Assessment |
+|---|---|---|
+| 5 | Test keys (`kw_pk_test_`, `kw_sk_test_`) are recognised; the settings page shows "Test mode" and the sandbox payment numbers. | Not trialware: the plugin limits nothing in either mode. Test mode is a property of the key, decided by KwaWingu's servers (the sandbox is a separate tenant); the plugin only reports it. The readme never calls KwaWingu free or a trial. |
+| 6 | Readme states that API access is a paid part of the KwaWingu account (included in Professional, or bought separately), and that test keys reach a private sandbox. | SaaS disclosure kept factual; the plugin itself stays "GPL, no paid tiers". |
+| 7 / External services | New entry: in on-site mode, when the operator's own gateway is Pesapal, DPO or PayPal, the guest's browser is sent to that gateway's payment page (URL returned by KwaWingu, https only). | Disclosed in `== External services ==` item 4. No new server-side endpoint; the API calls are the same `/api/v1/{slug}/…` host. |
+| 8 | No new remote code. `widget.js` unchanged and still Widget-mode only. | Pass. |
+| 11 | Two new inline notices, both only on the plugin's own settings page: test mode / mixed keys, and "hosted booking pages switched off" in Redirect/Widget mode. The site-wide notice is unchanged (owner-actionable refusals only), now linking to Settings, API keys or Billing in the KwaWingu dashboard. | No admin hijacking: nothing outside the plugin page, nothing promotional. |
+| 18 | Uninstall also deletes `kwawingu_tours_brand` (was left behind) and the new `kwawingu_tours_hosted_booking`. | Pass. |
+
+The sections below are the original 1.14.2 submission record, kept for reference.
+
+---
 
 Prepared 2026-08-28 the way the plugin review team evaluates a first submission: the release zip
 installed on a fresh WordPress 7.1 (Docker `wordpress:latest` + MariaDB), Plugin Check 2.1.0 run

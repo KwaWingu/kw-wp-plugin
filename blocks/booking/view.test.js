@@ -12,7 +12,81 @@ const {
 	paymentReceived,
 	idemKey,
 	quoteTotal,
+	tripChoice,
+	buildQuoteBody,
+	departureOptions,
+	readPaymentUrl,
+	quoteId,
 } = require( './view' );
+
+describe( 'tripChoice', () => {
+	it( 'books a scheduled departure by its id', () => {
+		expect( tripChoice( { models: [ 'JOINING', 'PRIVATE' ], departureId: 'D1', date: '2027-01-10' } ) )
+			.toEqual( { departureId: 'D1', bookingModel: 'JOINING' } );
+	} );
+
+	it( 'books a private tour on the chosen date with its booking model (the API requires both)', () => {
+		expect( tripChoice( { models: [ 'PRIVATE', 'CUSTOM' ], defaultModel: 'PRIVATE', date: '2027-01-10' } ) )
+			.toEqual( { date: '2027-01-10', bookingModel: 'PRIVATE' } );
+		expect( tripChoice( { models: [ 'GROUP' ], date: '2027-01-10' } ) )
+			.toEqual( { date: '2027-01-10', bookingModel: 'GROUP' } );
+	} );
+
+	it( 'is incomplete without a departure or a date, or for a joining-only tour with a date', () => {
+		expect( tripChoice( { models: [ 'PRIVATE' ] } ) ).toBeNull();
+		expect( tripChoice( { models: [ 'JOINING' ], date: '2027-01-10' } ) ).toBeNull();
+		expect( tripChoice( { models: [ 'PRIVATE' ], date: '10/01/2027' } ) ).toBeNull();
+	} );
+} );
+
+describe( 'buildQuoteBody', () => {
+	it( 'is a QuoteRequest: tour, party, the trip choice and the accommodation level', () => {
+		expect( buildQuoteBody( {
+			tourSlug: 'kili',
+			adults: '2',
+			children: 1,
+			level: 'Luxury',
+			choice: { date: '2027-01-10', bookingModel: 'PRIVATE' },
+		} ) ).toEqual( {
+			tourSlug: 'kili',
+			adults: 2,
+			children: 1,
+			infants: 0,
+			date: '2027-01-10',
+			bookingModel: 'PRIVATE',
+			accommodationTier: 'Luxury',
+		} );
+	} );
+} );
+
+describe( 'departureOptions', () => {
+	it( 'reads /availability dates and drops sold-out, cancelled and full ones', () => {
+		const res = { dates: [
+			{ date: '2026-12-01', departureId: 'D1', availableSeats: 4, status: 'available', currency: 'USD' },
+			{ date: '2026-12-08', departureId: 'D2', availableSeats: 0, status: 'sold_out', currency: 'USD' },
+			{ date: '2026-12-15', departureId: 'D3', availableSeats: 6, status: 'cancelled', currency: 'USD' },
+		] };
+		expect( departureOptions( res ) ).toEqual( [ { id: 'D1', date: '2026-12-01', seats: 4 } ] );
+	} );
+
+	it( 'falls back to a /departures page', () => {
+		expect( departureOptions( { data: [ { id: 'D9', departureDate: '2027-02-01', availableSeats: 3, status: 'available' } ] } ) )
+			.toEqual( [ { id: 'D9', date: '2027-02-01', seats: 3 } ] );
+	} );
+} );
+
+describe( 'payment intent and quote readers', () => {
+	it( 'opens a hosted payment page only for https (Pesapal, DPO, PayPal); a USSD push has none', () => {
+		expect( readPaymentUrl( { paymentUrl: 'https://pay.pesapal.com/x', provider: 'PESAPAL' } ) ).toBe( 'https://pay.pesapal.com/x' );
+		expect( readPaymentUrl( { paymentUrl: null, provider: 'SNIPPE' } ) ).toBe( '' );
+		expect( readPaymentUrl( { paymentUrl: 'javascript:alert(1)' } ) ).toBe( '' );
+	} );
+
+	it( 'reads QuoteResult.quoteId', () => {
+		expect( quoteId( { quoteId: 'q-1', totalAmount: 10 } ) ).toBe( 'q-1' );
+		expect( quoteId( {} ) ).toBe( '' );
+	} );
+} );
 
 describe( 'buildBookingPayload', () => {
 	it( 'maps form values to the real API field names (no customer/pax)', () => {
@@ -42,6 +116,27 @@ describe( 'buildBookingPayload', () => {
 		} );
 		expect( p.customer ).toBeUndefined();
 		expect( p.pax ).toBeUndefined();
+	} );
+
+	it( 'carries the quoteId, the open date, its booking model and the level', () => {
+		const p = buildBookingPayload( {
+			tourSlug: 'kili',
+			adults: 2,
+			firstName: 'A',
+			lastName: 'B',
+			email: 'e',
+			phone: 'p',
+			date: '2027-01-10',
+			bookingModel: 'PRIVATE',
+			level: 'Mid-range',
+			quoteId: 'q-1',
+			idempotencyKey: 'k',
+		} );
+		expect( p.quoteId ).toBe( 'q-1' );
+		expect( p.date ).toBe( '2027-01-10' );
+		expect( p.bookingModel ).toBe( 'PRIVATE' );
+		expect( p.accommodationTier ).toBe( 'Mid-range' );
+		expect( p.departureId ).toBeUndefined();
 	} );
 
 	it( 'omits departureId when empty and defaults adults to 1', () => {

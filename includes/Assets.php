@@ -56,15 +56,18 @@ class Assets {
 				'nonce' => wp_create_nonce( 'wp_rest' ),
 				'slug'  => $settings->get_slug(),
 				'i18n'  => array(
-					'loading'         => __( 'Loading…', 'kwawingu-tours' ),
-					'error'           => __( 'Something went wrong. Please try again.', 'kwawingu-tours' ),
-					'noResults'       => __( 'No results.', 'kwawingu-tours' ),
-					'checkPhone'      => __( 'Check your phone to approve the payment.', 'kwawingu-tours' ),
-					'paymentReceived' => __( 'Payment received — you are booked!', 'kwawingu-tours' ),
-					'priceFrom'       => __( 'From', 'kwawingu-tours' ),
-					'manageBooking'   => __( 'Manage your booking', 'kwawingu-tours' ),
-					'soldOut'         => __( 'Sold out', 'kwawingu-tours' ),
-					'months'          => array(
+					'loading'           => __( 'Loading…', 'kwawingu-tours' ),
+					'error'             => __( 'Something went wrong. Please try again.', 'kwawingu-tours' ),
+					'noResults'         => __( 'No results.', 'kwawingu-tours' ),
+					'checkPhone'        => __( 'Check your phone to approve the payment.', 'kwawingu-tours' ),
+					'paymentReceived'   => __( 'Payment received — you are booked!', 'kwawingu-tours' ),
+					'priceFrom'         => __( 'From', 'kwawingu-tours' ),
+					'manageBooking'     => __( 'Manage your booking', 'kwawingu-tours' ),
+					'soldOut'           => __( 'Sold out', 'kwawingu-tours' ),
+					'total'             => __( 'Total', 'kwawingu-tours' ),
+					'chooseDate'        => __( 'Choose a departure or a start date first.', 'kwawingu-tours' ),
+					'continueToPayment' => __( 'Continue to payment', 'kwawingu-tours' ),
+					'months'            => array(
 						__( 'January', 'kwawingu-tours' ),
 						__( 'February', 'kwawingu-tours' ),
 						__( 'March', 'kwawingu-tours' ),
@@ -78,7 +81,7 @@ class Assets {
 						__( 'November', 'kwawingu-tours' ),
 						__( 'December', 'kwawingu-tours' ),
 					),
-					'dow'             => array(
+					'dow'               => array(
 						__( 'Sun', 'kwawingu-tours' ),
 						__( 'Mon', 'kwawingu-tours' ),
 						__( 'Tue', 'kwawingu-tours' ),

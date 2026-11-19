@@ -126,8 +126,14 @@ class Api_Client {
 			$code_string = '';
 			$message     = 'KwaWingu API returned status ' . $status . '.';
 			if ( is_array( $json ) && isset( $json['error'] ) && is_array( $json['error'] ) ) {
+				// The Developer API's documented envelope: { "error": { "code", "message" } }.
 				$code_string = (string) ( $json['error']['code'] ?? '' );
 				$message     = (string) ( $json['error']['message'] ?? $message );
+			} elseif ( is_array( $json ) && isset( $json['error'] ) && is_string( $json['error'] ) ) {
+				// The platform-wide refusal for an account with no plan in force answers
+				// { "error": "PLAN_REQUIRED", "message": "..." } (a string, not the envelope).
+				$code_string = strtolower( $json['error'] );
+				$message     = (string) ( $json['message'] ?? $message );
 			}
 			throw new Api_Exception( esc_html( $message ), (int) $status, esc_html( $code_string ) );
 		}

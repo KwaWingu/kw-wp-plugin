@@ -225,7 +225,7 @@ namespace KwaWingu\Tours\Tests {
 
             $out = ( new Rest_Proxy( $api ) )->handle_search( $req );
 
-            $this->assertStringContainsString( 'plan does not include API access', $out->data['owner_message'] );
+            $this->assertStringContainsString( 'API access is not active', $out->data['owner_message'] );
             $this->assertSame( 'entitlement', $recorded['kind'] );
         }
 

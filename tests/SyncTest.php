@@ -173,7 +173,7 @@ class SyncTest extends TestCase {
         $out = ( new Sync( $api ) )->run();
 
         $this->assertCount( 1, $out['errors'] );
-        $this->assertStringContainsString( 'plan does not include API access', $out['errors'][0] );
+        $this->assertStringContainsString( 'API access is not active', $out['errors'][0] );
         $this->assertStringNotContainsString( '403', $out['errors'][0] );
     }
 

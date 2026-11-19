@@ -3,13 +3,18 @@ on:
   push:
     branches: [ main ]
   pull_request:
+  # The tag release (deploy.yml) runs this whole suite before shipping.
+  workflow_call:
+
+permissions:
+  contents: read
 
 jobs:
   test:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: shivammathur/setup-php@v2
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4.4.0
+      - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962  # 2.40.0
         with:
           # Dev tooling (PHPUnit 9 + doctrine/instantiator ^8.1) requires PHP 8.1+.
           # The plugin's PHP 7.4 runtime floor is enforced statically by PHPCompatibilityWP
@@ -22,7 +27,7 @@ jobs:
         run: vendor/bin/phpunit
       - name: PHPCS
         run: vendor/bin/phpcs -q
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020  # v4.4.0
         with:
           node-version: '20'
       - name: Install JS deps
@@ -37,12 +42,12 @@ jobs:
   integration:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: shivammathur/setup-php@v2
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4.4.0
+      - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962  # 2.40.0
         with:
           php-version: '8.1'
           coverage: none
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020  # v4.4.0
         with:
           node-version: '20'
       - name: Install PHP deps

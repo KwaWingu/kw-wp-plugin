@@ -76,13 +76,15 @@ class Api_Client {
 	/**
 	 * POST JSON to a path under /api/v1/{slug}. Uses the private key by default.
 	 *
-	 * @param string              $path            API path relative to the slug root.
-	 * @param array<string,mixed> $body            JSON request body.
-	 * @param bool                $use_private_key Whether to authenticate with the private key.
+	 * @param string               $path            API path relative to the slug root.
+	 * @param array<string,mixed>  $body            JSON request body.
+	 * @param bool                 $use_private_key Whether to authenticate with the private key.
+	 * @param array<string,string> $headers         Extra request headers, e.g. `Idempotency-Key`.
+	 *                                              They never replace the key or content type.
 	 * @return array<string,mixed>
 	 * @throws Api_Exception When the API request fails or returns a non-2xx status.
 	 */
-	public function post( string $path, array $body, bool $use_private_key = true ): array {
+	public function post( string $path, array $body, bool $use_private_key = true, array $headers = array() ): array {
 		$slug = $this->settings->get_slug();
 		$key  = $use_private_key ? $this->settings->get_private_key() : $this->settings->get_public_key();
 		if ( '' === $slug || '' === $key ) {
@@ -94,10 +96,13 @@ class Api_Client {
 			esc_url_raw( $url ),
 			array(
 				'timeout' => 20,
-				'headers' => array(
-					'X-API-Key'    => $key,
-					'Content-Type' => 'application/json',
-					'Accept'       => 'application/json',
+				'headers' => array_merge(
+					$headers,
+					array(
+						'X-API-Key'    => $key,
+						'Content-Type' => 'application/json',
+						'Accept'       => 'application/json',
+					)
 				),
 				'body'    => wp_json_encode( $body ),
 			)
@@ -135,7 +140,7 @@ class Api_Client {
 				$code_string = strtolower( $json['error'] );
 				$message     = (string) ( $json['message'] ?? $message );
 			}
-			throw new Api_Exception( esc_html( $message ), (int) $status, esc_html( $code_string ) );
+			throw new Api_Exception( esc_html( $message ), (int) $status, esc_html( $code_string ), is_array( $json ) ? $json : array() );
 		}
 
 		if ( ! is_array( $json ) ) {

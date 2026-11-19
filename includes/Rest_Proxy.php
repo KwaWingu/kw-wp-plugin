@@ -88,6 +88,7 @@ class Rest_Proxy {
 				'methods'             => 'GET',
 				'callback'            => array( $this, 'handle_availability' ),
 				'permission_callback' => $auth,
+				'args'                => array( 'tourSlug' => array( 'sanitize_callback' => array( __CLASS__, 'sanitize_slug' ) ) ),
 			)
 		);
 		register_rest_route(
@@ -337,16 +338,38 @@ class Rest_Proxy {
 		return $this->guard(
 			function () use ( $request ) {
 				$slug = (string) $request->get_param( 'tourSlug' );
-				$args = array();
-				foreach ( array( 'from', 'to' ) as $k ) {
-						$v = $request->get_param( $k );
-					if ( null !== $v && '' !== $v ) {
-						$args[ $k ] = (string) $v;
-					}
-				}
-				return $this->api->get( '/tours/' . rawurlencode( $slug ) . '/availability', $args );
+				return $this->api->get( '/tours/' . rawurlencode( $slug ) . '/availability', self::availability_query( $request ) );
 			}
 		);
+	}
+
+	/**
+	 * The query GET /tours/{slug}/availability understands: `month` (YYYY-MM), `date`
+	 * (YYYY-MM-DD) and `pax`. Up to 1.14 the proxy forwarded `from` / `to`, which the
+	 * API never read, so every call returned the default window; a `from` is still
+	 * accepted and read as the month it falls in.
+	 *
+	 * @param mixed $request The REST request object.
+	 * @return array<string,string|int>
+	 */
+	public static function availability_query( $request ): array {
+		$args  = array();
+		$month = (string) $request->get_param( 'month' );
+		if ( '' === $month ) {
+			$month = substr( (string) $request->get_param( 'from' ), 0, 7 );
+		}
+		if ( 1 === preg_match( '/^\d{4}-\d{2}$/', substr( $month, 0, 7 ) ) ) {
+			$args['month'] = substr( $month, 0, 7 );
+		}
+		$date = (string) $request->get_param( 'date' );
+		if ( 1 === preg_match( '/^\d{4}-\d{2}-\d{2}$/', $date ) ) {
+			$args['date'] = $date;
+		}
+		$pax = (int) $request->get_param( 'pax' );
+		if ( $pax > 0 ) {
+			$args['pax'] = min( $pax, 99 );
+		}
+		return $args;
 	}
 
 	/**
@@ -374,16 +397,108 @@ class Rest_Proxy {
 		if ( ! $this->rate_ok( 'book' ) ) {
 			return new \WP_Error( 'rate_limited', __( 'Too many requests. Please wait a moment.', 'kwawingu-tours' ), array( 'status' => 429 ) );
 		}
-		$body   = is_array( $request->get_json_params() ) ? $request->get_json_params() : array();
+		$params  = is_array( $request->get_json_params() ) ? $request->get_json_params() : array();
+		$body    = self::booking_body( $params );
+		$headers = array();
+		$key     = self::idempotency_key( $request, $params );
+		if ( '' !== $key ) {
+			// The API's documented idempotency channel; the body field is the legacy one.
+			$headers['Idempotency-Key'] = $key;
+		}
 		$result = $this->guard(
-			function () use ( $body ) {
-				return $this->api->post( '/bookings', $body, true );
+			function () use ( $body, $headers ) {
+				return $this->api->post( '/bookings', $body, true, $headers );
 			}
 		);
 		if ( ! is_wp_error( $result ) && null !== $this->notifications ) {
 			$this->notifications->on_booking_created( $body, is_array( $result ) ? $result : array() );
 		}
 		return $result;
+	}
+
+	/** Fields POST /quote accepts (QuoteRequest). */
+	const QUOTE_FIELDS = array( 'tourSlug', 'departureId', 'date', 'adults', 'children', 'infants', 'bookingModel', 'accommodationTier', 'promoCode' );
+
+	/** Guest and checkout fields POST /bookings accepts on top of the quote fields (BookingRequest). */
+	const BOOKING_FIELDS = array( 'quoteId', 'guestFirstName', 'guestLastName', 'guestEmail', 'guestPhone', 'guestWhatsapp', 'guestNationality', 'specialRequests' );
+
+	/**
+	 * Keeps only the QuoteRequest fields, typed the way the API reads them.
+	 *
+	 * The API casts `adults` straight to an integer, so a string "2" from a form
+	 * field must not reach it; unknown keys are dropped rather than forwarded.
+	 *
+	 * @param array<string,mixed> $params Browser JSON.
+	 * @return array<string,mixed>
+	 */
+	public static function quote_body( array $params ): array {
+		$out = array();
+		foreach ( self::QUOTE_FIELDS as $field ) {
+			if ( ! isset( $params[ $field ] ) || '' === $params[ $field ] || is_array( $params[ $field ] ) ) {
+				continue;
+			}
+			switch ( $field ) {
+				case 'adults':
+					$out[ $field ] = max( 1, min( 99, (int) $params[ $field ] ) );
+					break;
+				case 'children':
+				case 'infants':
+					$out[ $field ] = max( 0, min( 99, (int) $params[ $field ] ) );
+					break;
+				case 'date':
+					$date = (string) $params[ $field ];
+					if ( 1 === preg_match( '/^\d{4}-\d{2}-\d{2}$/', $date ) ) {
+						$out[ $field ] = $date;
+					}
+					break;
+				case 'bookingModel':
+					$model = strtoupper( (string) $params[ $field ] );
+					if ( in_array( $model, array( 'JOINING', 'PRIVATE', 'GROUP' ), true ) ) {
+						$out[ $field ] = $model;
+					}
+					break;
+				default:
+					$out[ $field ] = sanitize_text_field( (string) $params[ $field ] );
+			}
+		}
+		return $out;
+	}
+
+	/**
+	 * QuoteRequest fields plus the guest/checkout fields of a BookingRequest.
+	 *
+	 * @param array<string,mixed> $params Browser JSON.
+	 * @return array<string,mixed>
+	 */
+	public static function booking_body( array $params ): array {
+		$out = self::quote_body( $params );
+		foreach ( self::BOOKING_FIELDS as $field ) {
+			if ( ! isset( $params[ $field ] ) || is_array( $params[ $field ] ) ) {
+				continue;
+			}
+			$value = 'guestEmail' === $field ? sanitize_email( (string) $params[ $field ] ) : sanitize_text_field( (string) $params[ $field ] );
+			if ( '' !== $value ) {
+				$out[ $field ] = $value;
+			}
+		}
+		return $out;
+	}
+
+	/**
+	 * The per-attempt idempotency key: the browser's `Idempotency-Key` header, else the
+	 * legacy `idempotencyKey` body field. Letters, digits, `-` and `_`, at most 64.
+	 *
+	 * @param mixed               $request The REST request object.
+	 * @param array<string,mixed> $params  Browser JSON.
+	 * @return string Empty when none or malformed.
+	 */
+	public static function idempotency_key( $request, array $params ): string {
+		$key = is_object( $request ) && is_callable( array( $request, 'get_header' ) ) ? (string) $request->get_header( 'Idempotency-Key' ) : '';
+		if ( '' === $key && isset( $params['idempotencyKey'] ) && is_scalar( $params['idempotencyKey'] ) ) {
+			$key = (string) $params['idempotencyKey'];
+		}
+		$key = trim( $key );
+		return 1 === preg_match( '/^[A-Za-z0-9_-]{1,64}$/', $key ) ? $key : '';
 	}
 
 	/**
@@ -468,7 +583,7 @@ class Rest_Proxy {
 	public function handle_quote( $request ) {
 		return $this->guard(
 			function () use ( $request ) {
-				$body = is_array( $request->get_json_params() ) ? $request->get_json_params() : array();
+				$body = self::quote_body( is_array( $request->get_json_params() ) ? $request->get_json_params() : array() );
 				return $this->api->post( '/quote', $body, true );
 			}
 		);
@@ -543,6 +658,15 @@ class Rest_Proxy {
 			// caller is an administrator, so a logged-in owner testing the site
 			// sees the fix rather than a generic "unavailable".
 			$data = array( 'status' => $status );
+			// 409 price_changed carries the re-priced quote: hand the browser the new
+			// total and quoteId so the guest can accept it without starting again.
+			$details = $e->get_details();
+			if ( 'price_changed' === $e->get_code_string() && isset( $details['quote'] ) && is_array( $details['quote'] ) ) {
+				$data['quote'] = array_intersect_key(
+					$details['quote'],
+					array_flip( array( 'quoteId', 'quotedAmount', 'totalAmount', 'totalAmountMinor', 'quotedAmountMinor', 'currency' ) )
+				);
+			}
 			if ( function_exists( 'current_user_can' ) && current_user_can( 'manage_options' ) ) {
 				$data['owner_message'] = Api_Status::owner_message( $e );
 			}

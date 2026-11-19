@@ -140,8 +140,15 @@ class ApiStatusTest extends TestCase {
 	}
 
 	public function test_visitor_message_relays_business_refusals_verbatim(): void {
-		$e = new Api_Exception( 'The price changed while you were booking.', 409, 'price_changed' );
-		$this->assertSame( 'The price changed while you were booking.', Api_Status::visitor_message( $e ) );
+		$e = new Api_Exception( 'Not enough seats available. Available: 3', 409, 'conflict' );
+		$this->assertSame( 'Not enough seats available. Available: 3', Api_Status::visitor_message( $e ) );
+	}
+
+	public function test_visitor_message_rewords_checkout_refusals_written_for_integrators(): void {
+		$e = new Api_Exception( 'The price changed since this quote was issued. Show the guest the new total and re-submit with the new quoteId.', 409, 'price_changed' );
+		$this->assertStringContainsString( 'Book & pay again', Api_Status::visitor_message( $e ) );
+		$this->assertStringNotContainsString( 'quoteId', Api_Status::visitor_message( $e ) );
+		$this->assertStringNotContainsString( 'quoteId', Api_Status::visitor_message( new Api_Exception( 'v2 requires the quoteId', 400, 'quote_required' ) ) );
 	}
 
 	public function test_failure_is_recorded_and_cleared_on_success(): void {

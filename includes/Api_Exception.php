@@ -57,15 +57,34 @@ class Api_Exception extends \RuntimeException {
 	private $code_string;
 
 	/**
+	 * The decoded error body, for refusals that carry data beside the error
+	 * (409 price_changed carries the re-priced `quote`).
+	 *
+	 * @var array<string,mixed>
+	 */
+	private $details;
+
+	/**
 	 * Constructor.
 	 *
-	 * @param string $message     Human-readable error message.
-	 * @param int    $status      HTTP status code (0 for a transport failure).
-	 * @param string $code_string Machine-readable error code string.
+	 * @param string              $message     Human-readable error message.
+	 * @param int                 $status      HTTP status code (0 for a transport failure).
+	 * @param string              $code_string Machine-readable error code string.
+	 * @param array<string,mixed> $details     Decoded error body (optional).
 	 */
-	public function __construct( string $message, int $status = 0, string $code_string = '' ) {
+	public function __construct( string $message, int $status = 0, string $code_string = '', array $details = array() ) {
 		parent::__construct( $message, $status );
 		$this->code_string = $code_string;
+		$this->details     = $details;
+	}
+
+	/**
+	 * The decoded error body (empty when the API sent none).
+	 *
+	 * @return array<string,mixed>
+	 */
+	public function get_details(): array {
+		return $this->details;
 	}
 
 	/**

@@ -263,6 +263,112 @@ namespace KwaWingu\Tours\Tests {
 		$this->assertSame( 'D1', $out['data'][0]['id'] );
 	}
 
+	public function test_availability_forwards_month_date_and_pax_not_from_to(): void {
+		// GET /tours/{slug}/availability reads month (YYYY-MM), date and pax. The old
+		// from/to pair was silently ignored by the API.
+		$api = \Mockery::mock( \KwaWingu\Tours\Api_Client::class );
+		$api->shouldReceive( 'get' )->once()
+			->with( '/tours/safari/availability', array( 'month' => '2026-12', 'pax' => 3 ) )
+			->andReturn( array( 'dates' => array() ) );
+		$req = \Mockery::mock();
+		$req->shouldReceive( 'get_param' )->andReturnUsing( static function ( $k ) {
+			$p = array( 'tourSlug' => 'safari', 'month' => '', 'from' => '2026-12-01', 'date' => '', 'pax' => '3' );
+			return $p[ $k ] ?? null;
+		} );
+		$out = ( new \KwaWingu\Tours\Rest_Proxy( $api ) )->handle_availability( $req );
+		$this->assertSame( array(), $out['dates'] );
+	}
+
+	public function test_booking_body_keeps_only_api_fields_with_api_types(): void {
+		Functions\when( 'sanitize_text_field' )->returnArg();
+		Functions\when( 'sanitize_email' )->returnArg();
+		$body = Rest_Proxy::booking_body(
+			array(
+				'tourSlug'          => 'kili',
+				'date'              => '2027-01-10',
+				'bookingModel'      => 'private',
+				'accommodationTier' => 'Luxury',
+				'adults'            => '2',
+				'children'          => '1',
+				'quoteId'           => 'q-1',
+				'guestFirstName'    => 'Asha',
+				'guestEmail'        => 'asha@example.test',
+				'apiAuthenticated'  => true,
+				'operatorSlug'      => 'someone-else',
+				'departureId'       => '',
+			)
+		);
+		$this->assertSame(
+			array(
+				'tourSlug'          => 'kili',
+				'date'              => '2027-01-10',
+				'adults'            => 2,
+				'children'          => 1,
+				'bookingModel'      => 'PRIVATE',
+				'accommodationTier' => 'Luxury',
+				'quoteId'           => 'q-1',
+				'guestFirstName'    => 'Asha',
+				'guestEmail'        => 'asha@example.test',
+			),
+			$body
+		);
+	}
+
+	public function test_create_booking_sends_the_idempotency_key_as_a_header(): void {
+		Functions\when( 'get_transient' )->justReturn( 0 );
+		Functions\when( 'set_transient' )->justReturn( true );
+		Functions\when( 'sanitize_text_field' )->returnArg();
+		Functions\when( 'sanitize_email' )->returnArg();
+		Functions\when( 'is_wp_error' )->justReturn( false );
+		$api = \Mockery::mock( \KwaWingu\Tours\Api_Client::class );
+		$api->shouldReceive( 'post' )->once()
+			->with( '/bookings', array( 'departureId' => 'D1', 'adults' => 2, 'quoteId' => 'q-1' ), true, array( 'Idempotency-Key' => 'wp-abc_123' ) )
+			->andReturn( array( 'booking' => array( 'ref' => 'KWG-1' ), 'portalToken' => 't' ) );
+		$req = \Mockery::mock();
+		$req->shouldReceive( 'get_json_params' )->andReturn( array( 'departureId' => 'D1', 'adults' => 2, 'quoteId' => 'q-1', 'idempotencyKey' => 'ignored-when-header' ) );
+		$req->shouldReceive( 'get_header' )->with( 'Idempotency-Key' )->andReturn( 'wp-abc_123' );
+		$out = ( new Rest_Proxy( $api ) )->handle_create_booking( $req );
+		$this->assertSame( 'KWG-1', $out['booking']['ref'] );
+	}
+
+	public function test_malformed_idempotency_key_is_not_forwarded(): void {
+		$req = \Mockery::mock();
+		$req->shouldReceive( 'get_header' )->andReturn( "bad key\n" );
+		$this->assertSame( '', Rest_Proxy::idempotency_key( $req, array() ) );
+		$none = \Mockery::mock();
+		$none->shouldReceive( 'get_header' )->andReturn( '' );
+		$this->assertSame( 'legacy-1', Rest_Proxy::idempotency_key( $none, array( 'idempotencyKey' => 'legacy-1' ) ) );
+	}
+
+	public function test_price_changed_hands_the_new_quote_to_the_browser(): void {
+		Functions\when( 'get_transient' )->justReturn( 0 );
+		Functions\when( 'set_transient' )->justReturn( true );
+		Functions\when( 'sanitize_text_field' )->returnArg();
+		Functions\when( 'sanitize_email' )->returnArg();
+		$api = \Mockery::mock( \KwaWingu\Tours\Api_Client::class );
+		$api->shouldReceive( 'post' )->andThrow(
+			new \KwaWingu\Tours\Api_Exception(
+				'The price changed since this quote was issued. Show the guest the new total and re-submit with the new quoteId.',
+				409,
+				'price_changed',
+				array(
+					'error' => array( 'code' => 'price_changed' ),
+					'quote' => array( 'quoteId' => 'q-2', 'totalAmount' => 5100, 'totalAmountMinor' => 510000, 'currency' => 'USD', 'secret' => 'x' ),
+				)
+			)
+		);
+		$req = \Mockery::mock();
+		$req->shouldReceive( 'get_json_params' )->andReturn( array( 'tourSlug' => 'kili', 'quoteId' => 'q-1' ) );
+		$req->shouldReceive( 'get_header' )->andReturn( '' );
+		$out = ( new Rest_Proxy( $api ) )->handle_create_booking( $req );
+
+		$this->assertSame( 'price_changed', $out->code );
+		$this->assertSame( 409, $out->data['status'] );
+		$this->assertSame( 'q-2', $out->data['quote']['quoteId'] );
+		$this->assertArrayNotHasKey( 'secret', $out->data['quote'] );
+		$this->assertStringNotContainsString( 'quoteId', $out->message ); // guest wording, not the integrator's
+	}
+
 	public function test_quote_forwards_body_with_private_key(): void {
 		// POST /quote needs quotes:write, a scope only a secret key can hold; the API
 		// answers the public key with 403 publishable_key_read_only.
@@ -271,7 +377,8 @@ namespace KwaWingu\Tours\Tests {
 			->with( '/quote', array( 'tourSlug' => 'safari', 'adults' => 2 ), true )
 			->andReturn( array( 'data' => array( 'total' => 900000 ) ) );
 		$req = \Mockery::mock();
-		$req->shouldReceive( 'get_json_params' )->andReturn( array( 'tourSlug' => 'safari', 'adults' => 2 ) );
+		$req->shouldReceive( 'get_json_params' )->andReturn( array( 'tourSlug' => 'safari', 'adults' => 2, 'operatorSlug' => 'other' ) );
+		Functions\when( 'sanitize_text_field' )->returnArg();
 		$out = ( new \KwaWingu\Tours\Rest_Proxy( $api ) )->handle_quote( $req );
 		$this->assertSame( 900000, $out['data']['total'] );
 	}

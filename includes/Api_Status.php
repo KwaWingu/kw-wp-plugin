@@ -107,6 +107,17 @@ class Api_Status {
 			case Api_Exception::KIND_NOT_FOUND:
 				return __( 'Online booking is not available at the moment. Please contact us directly.', 'kwawingu-tours' );
 		}
+		// Checkout refusals the API words for the integrator, not the guest: the on-site
+		// form handles each one, and the guest gets a sentence that says what to do.
+		switch ( $e->get_code_string() ) {
+			case 'price_changed':
+				return __( 'The price of this trip has changed. The new total is shown above: press Book & pay again to accept it.', 'kwawingu-tours' );
+			case 'quote_expired':
+			case 'quote_required':
+				return __( 'This price is no longer valid. Check the new total and press Book & pay again.', 'kwawingu-tours' );
+			case 'policies_changed':
+				return __( 'The booking terms were updated while you were booking. Please reload the page and try again.', 'kwawingu-tours' );
+		}
 		// Business refusals (price changed, sold out, invalid input) are written by the
 		// API for the guest and are safe to relay. Api_Client escapes the message when
 		// it throws (so an uncaught exception cannot print HTML); this sentence goes

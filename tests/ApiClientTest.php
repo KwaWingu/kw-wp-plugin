@@ -116,6 +116,14 @@ namespace KwaWingu\Tours\Tests {
             }
         }
 
+        public function test_get_site_asks_only_for_the_sections_the_sync_writes(): void {
+            Functions\expect( 'wp_remote_get' )->once()->andReturnUsing( function ( $url, $args ) {
+                $this->assertStringContainsString( '/acme/site?include=tours%2Cdestinations', $url );
+                return array( 'code' => 200, 'body' => '{"tours":[],"destinations":[]}' );
+            } );
+            $this->assertSame( array(), $this->client()->get_site()['tours'] );
+        }
+
         public function test_get_throws_on_transport_error(): void {
             Functions\when( 'wp_remote_get' )->justReturn( new \WP_Error_Stub() );
             $this->expectException( Api_Exception::class );

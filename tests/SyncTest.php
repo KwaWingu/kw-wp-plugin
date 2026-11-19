@@ -23,6 +23,7 @@ class SyncTest extends TestCase {
         Functions\when( 'update_post_meta' )->justReturn( true );
         Functions\when( 'wp_update_post' )->justReturn( 1 );
         Functions\when( 'esc_url_raw' )->returnArg();
+        Functions\when( 'sanitize_key' )->alias( static function ( $k ) { return strtolower( preg_replace( '/[^a-z0-9_\-]/i', '', (string) $k ) ); } );
     }
 
     protected function tearDown(): void {
@@ -137,6 +138,92 @@ class SyncTest extends TestCase {
         $this->assertSame( 4.5, $saved['kwawingu_tours_rating'] );
         $this->assertSame( 12, $saved['kwawingu_tours_review_count'] );
         $this->assertSame( array( 'https://img/a.jpg', 'https://img/b.jpg' ), $saved['kwawingu_tours_gallery'] );
+    }
+
+    public function test_write_meta_stores_booking_models_and_levels(): void {
+        $saved = array();
+        Functions\when( 'update_post_meta' )->alias( static function ( $id, $key, $val ) use ( &$saved ) {
+            $saved[ $key ] = $val;
+            return true;
+        } );
+        Functions\when( 'get_posts' )->justReturn( array() );
+        Functions\when( 'wp_insert_post' )->justReturn( 101 );
+
+        // Shape of a /site tour on prod (KwaWingu Safaris, 2026-11-19).
+        $api = $this->api_returning( array(
+            array(
+                'id' => 'T1', 'slug' => 'kili-umbwe', 'title' => 'Kili', 'basePriceAdult' => 2480.0,
+                'supportedBookingModels' => array( 'PRIVATE', 'CUSTOM', 'bogus' ),
+                'defaultBookingModel'    => 'PRIVATE',
+                'accommodationTiers'     => array( 'Budget', 'Mid-range', 'Luxury' ),
+            ),
+        ) );
+        ( new Sync( $api ) )->run();
+
+        $this->assertSame( array( 'PRIVATE', 'CUSTOM' ), $saved['kwawingu_tours_booking_models'] );
+        $this->assertSame( 'PRIVATE', $saved['kwawingu_tours_default_model'] );
+        $this->assertSame( array( 'Budget', 'Mid-range', 'Luxury' ), $saved['kwawingu_tours_levels'] );
+    }
+
+    public function test_truncated_bundle_reads_the_rest_and_still_sweeps(): void {
+        $created = array();
+        Functions\when( 'get_posts' )->alias( static function ( $args ) {
+            if ( isset( $args['meta_query'] ) ) { return array(); }
+            return array( 77 );
+        } );
+        Functions\when( 'get_post_meta' )->alias( static function ( $id, $key, $single ) {
+            return 'kwawingu_tours_id' === $key ? 'GONE' : '';
+        } );
+        Functions\when( 'wp_insert_post' )->alias( static function ( $args ) use ( &$created ) {
+            $created[] = $args['post_title'];
+            return 100 + count( $created );
+        } );
+
+        $api = Mockery::mock( Api_Client::class );
+        $api->shouldReceive( 'get_site' )->once()->andReturn( array(
+            'tours'          => array( array( 'id' => 'T1', 'slug' => 'a', 'title' => 'A' ) ),
+            'toursTruncated' => true,
+            'toursTotal'     => 2,
+        ) );
+        $api->shouldReceive( 'get' )->once()->with( '/tours', array( 'page' => 0, 'size' => 100 ) )->andReturn( array(
+            'data'    => array( array( 'slug' => 'a' ), array( 'slug' => 'b' ) ),
+            'hasMore' => false,
+        ) );
+        $api->shouldReceive( 'get' )->once()->with( '/tours/b' )->andReturn( array( 'id' => 'T2', 'slug' => 'b', 'title' => 'B' ) );
+
+        $out = ( new Sync( $api ) )->run();
+
+        $this->assertSame( array( 'A', 'B' ), $created );
+        $this->assertSame( 1, $out['unpublished'] ); // complete: the sweep still runs
+    }
+
+    public function test_truncated_bundle_that_cannot_be_completed_skips_the_sweep(): void {
+        Functions\when( 'get_posts' )->alias( static function ( $args ) {
+            if ( isset( $args['meta_query'] ) ) { return array(); }
+            return array( 77 );
+        } );
+        Functions\when( 'get_post_meta' )->alias( static function ( $id, $key, $single ) {
+            return 'kwawingu_tours_id' === $key ? 'BEYOND-200' : '';
+        } );
+        Functions\when( 'wp_insert_post' )->justReturn( 101 );
+        $drafted = array();
+        Functions\when( 'wp_update_post' )->alias( static function ( $args ) use ( &$drafted ) {
+            if ( isset( $args['post_status'] ) ) { $drafted[] = $args; }
+            return $args['ID'] ?? 0;
+        } );
+
+        $api = Mockery::mock( Api_Client::class );
+        $api->shouldReceive( 'get_site' )->once()->andReturn( array(
+            'tours'          => array( array( 'id' => 'T1', 'slug' => 'a', 'title' => 'A' ) ),
+            'toursTruncated' => true,
+        ) );
+        $api->shouldReceive( 'get' )->andThrow( new \KwaWingu\Tours\Api_Exception( 'slow down', 429, 'rate_limited' ) );
+
+        $out = ( new Sync( $api ) )->run();
+
+        $this->assertSame( 0, $out['unpublished'] );
+        $this->assertSame( array(), $drafted );
+        $this->assertNotEmpty( $out['errors'] );
     }
 
     public function test_empty_tours_response_does_not_unpublish_catalog(): void {

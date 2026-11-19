@@ -65,9 +65,18 @@ class Sync {
 			'errors'       => array(),
 		);
 
+		$complete = true;
 		try {
 			$site  = $this->api->get_site();
 			$tours = isset( $site['tours'] ) && is_array( $site['tours'] ) ? $site['tours'] : array();
+			// /site carries at most 200 tours and says so with toursTruncated. Read the rest
+			// from the paged /tours listing, else the sweep below would draft every tour past
+			// the 200th as "gone".
+			if ( ! empty( $site['toursTruncated'] ) ) {
+				$beyond   = $this->tours_beyond_bundle( $tours );
+				$tours    = array_merge( $tours, $beyond['tours'] );
+				$complete = $beyond['complete'];
+			}
 		} catch ( Api_Exception $e ) {
 			// The owner reads this on the settings page: name the fix, not the status.
 			Api_Status::record_failure( $e );
@@ -104,8 +113,10 @@ class Sync {
 		}
 
 		// Guard: never soft-unpublish the whole catalog on a blank/partial upstream
-		// response. Only sweep when this run actually saw tours.
-		if ( $result['created'] + $result['updated'] > 0 ) {
+		// response. Only sweep when this run actually saw tours, and all of them.
+		if ( ! $complete ) {
+			$result['errors'][] = 'KwaWingu returned only part of a large catalog; skipped unpublish to protect the catalog.';
+		} elseif ( $result['created'] + $result['updated'] > 0 ) {
 			$result['unpublished'] = $this->unpublish_missing( $seen_ids );
 		} else {
 			// Nothing created or updated (empty or all-parse-failed response) — skip the
@@ -117,6 +128,61 @@ class Sync {
 		$result['destinations'] = $this->sync_destinations( $destinations );
 
 		return $result;
+	}
+
+	/** Most /tours pages read when the /site bundle was truncated (1,000 tours). */
+	const MAX_EXTRA_PAGES = 10;
+
+	/**
+	 * Tours the /site bundle left out (it stops at 200), read from /tours + /tours/{slug}.
+	 *
+	 * @param array<int,mixed> $bundle Tours the bundle did carry.
+	 * @return array{tours:array<int,array<string,mixed>>,complete:bool}
+	 */
+	private function tours_beyond_bundle( array $bundle ): array {
+		$have = array();
+		foreach ( $bundle as $tour ) {
+			if ( is_array( $tour ) && isset( $tour['slug'] ) ) {
+				$have[ (string) $tour['slug'] ] = true;
+			}
+		}
+		$extra = array();
+		try {
+			for ( $page = 0; $page < self::MAX_EXTRA_PAGES; $page++ ) {
+				$list = $this->api->get(
+					'/tours',
+					array(
+						'page' => $page,
+						'size' => Live_Catalog::PAGE_SIZE,
+					)
+				);
+				$rows = isset( $list['data'] ) && is_array( $list['data'] ) ? $list['data'] : array();
+				foreach ( $rows as $row ) {
+					$slug = is_array( $row ) ? (string) ( $row['slug'] ?? '' ) : '';
+					if ( '' === $slug || isset( $have[ $slug ] ) ) {
+						continue;
+					}
+					$have[ $slug ] = true;
+					$detail        = $this->api->get( '/tours/' . rawurlencode( $slug ) );
+					$extra[]       = $detail;
+				}
+				if ( empty( $list['hasMore'] ) || empty( $rows ) ) {
+					return array(
+						'tours'    => $extra,
+						'complete' => true,
+					);
+				}
+			}
+		} catch ( Api_Exception $e ) {
+			return array(
+				'tours'    => $extra,
+				'complete' => false,
+			);
+		}
+		return array(
+			'tours'    => $extra,
+			'complete' => false,
+		);
 	}
 
 	/**
@@ -280,6 +346,29 @@ class Sync {
 		update_post_meta( $post_id, 'kwawingu_tours_cover_url', $this->esc_url_raw_or_empty( $tour['coverImageUrl'] ?? '' ) );
 		update_post_meta( $post_id, 'kwawingu_tours_rating', (float) ( $tour['rating'] ?? $tour['averageRating'] ?? 0 ) );
 		update_post_meta( $post_id, 'kwawingu_tours_review_count', (int) ( $tour['reviewCount'] ?? 0 ) );
+		// How the tour is sold: JOINING books a scheduled departure; PRIVATE and GROUP book a
+		// date the guest picks; CUSTOM is quote-only. The on-site form needs the model to send.
+		$models = array();
+		foreach ( (array) ( $tour['supportedBookingModels'] ?? array() ) as $model ) {
+			$model = strtoupper( sanitize_key( (string) $model ) );
+			if ( in_array( $model, array( 'JOINING', 'PRIVATE', 'GROUP', 'CUSTOM' ), true ) ) {
+				$models[] = $model;
+			}
+		}
+		update_post_meta( $post_id, 'kwawingu_tours_booking_models', $models );
+		$default_model = strtoupper( sanitize_key( (string) ( $tour['defaultBookingModel'] ?? '' ) ) );
+		update_post_meta( $post_id, 'kwawingu_tours_default_model', in_array( $default_model, $models, true ) ? $default_model : '' );
+		// Accommodation levels of a seasonal tiered rate card (e.g. Budget, Mid-range, Luxury).
+		// POST /quote and /bookings take the chosen one as accommodationTier.
+		$levels = array();
+		foreach ( (array) ( $tour['accommodationTiers'] ?? array() ) as $level ) {
+			$level = is_array( $level ) ? (string) ( $level['value'] ?? $level['label'] ?? '' ) : (string) $level;
+			$level = sanitize_text_field( $level );
+			if ( '' !== $level ) {
+				$levels[] = $level;
+			}
+		}
+		update_post_meta( $post_id, 'kwawingu_tours_levels', $levels );
 		$gallery     = array();
 		$gallery_src = $tour['gallery'] ?? ( $tour['galleryImageUrls'] ?? null );
 		if ( is_array( $gallery_src ) ) {

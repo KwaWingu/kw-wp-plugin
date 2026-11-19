@@ -146,11 +146,13 @@ class Api_Client {
 	}
 
 	/**
-	 * Fetches the full site data for the configured operator slug.
+	 * Fetches the /site bundle (tours with full detail, destinations) for the configured slug.
 	 *
 	 * @return array<string,mixed>
 	 */
 	public function get_site(): array {
-		return $this->get( '/site' );
+		// Only the sections the sync writes: the full bundle also carries the gallery,
+		// team, reviews and legal pages, which is megabytes for a large operator.
+		return $this->get( '/site', array( 'include' => 'tours,destinations' ), 30 );
 	}
 }

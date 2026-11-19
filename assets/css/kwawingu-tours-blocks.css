@@ -315,6 +315,18 @@ html {
 	min-height: 1.2em;
 }
 
+.kwt-booking__test {
+	margin: 0 0 8px;
+	padding: 8px 12px;
+	border-left: 4px solid var( --kwt-accent );
+	background: rgba( 0, 0, 0, 0.04 );
+	font-size: 0.9rem;
+}
+
+.kwt-booking--on-request {
+	color: var( --kwt-muted );
+}
+
 .kwt-inquiry__heading {
 	margin: 0 0 12px;
 }

@@ -2,14 +2,14 @@
 # This file is distributed under the GPL-2.0-or-later.
 msgid ""
 msgstr ""
-"Project-Id-Version: KwaWingu Tours 1.14.3\n"
+"Project-Id-Version: KwaWingu Tours 1.15.0\n"
 "Report-Msgid-Bugs-To: https://tours.kwawingu.com\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
-"POT-Creation-Date: 2026-09-16T16:49:20+00:00\n"
+"POT-Creation-Date: 2026-11-19T08:58:56+00:00\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "X-Generator: WP-CLI 2.12.0\n"
 "X-Domain: kwawingu-tours\n"
@@ -44,48 +44,68 @@ msgstr ""
 msgid "Book now"
 msgstr ""
 
-#: blocks/booking/render-fn.php:25
+#: blocks/booking/render-fn.php:66
+msgid "This trip is planned around you and priced on request. Send us an enquiry and we will reply with a quote."
+msgstr ""
+
+#: blocks/booking/render-fn.php:70
 msgid "First name"
 msgstr ""
 
-#: blocks/booking/render-fn.php:26
+#: blocks/booking/render-fn.php:71
 msgid "Last name"
 msgstr ""
 
-#: blocks/booking/render-fn.php:27
+#: blocks/booking/render-fn.php:72
 msgid "Email"
 msgstr ""
 
-#: blocks/booking/render-fn.php:28
-msgid "Mobile money number"
+#: blocks/booking/render-fn.php:73
+msgid "Mobile number for payment"
 msgstr ""
 
-#: blocks/booking/render-fn.php:29
+#: blocks/booking/render-fn.php:74
 msgid "Departure"
 msgstr ""
 
-#: blocks/booking/render-fn.php:30
+#: blocks/booking/render-fn.php:75
 msgid "Select a departure…"
 msgstr ""
 
-#: blocks/booking/render-fn.php:31
+#: blocks/booking/render-fn.php:76
+msgid "Or choose your own start date"
+msgstr ""
+
+#: blocks/booking/render-fn.php:76
+msgid "Start date"
+msgstr ""
+
+#: blocks/booking/render-fn.php:77
+msgid "Accommodation level"
+msgstr ""
+
+#: blocks/booking/render-fn.php:78
 #: blocks/calculator/render-fn.php:22
 #: blocks/inquiry-form/render-fn.php:30
 msgid "Adults"
 msgstr ""
 
-#: blocks/booking/render-fn.php:32
+#: blocks/booking/render-fn.php:79
 #: blocks/calculator/render-fn.php:23
 #: blocks/inquiry-form/render-fn.php:31
 msgid "Children"
 msgstr ""
 
-#: blocks/booking/render-fn.php:33
+#: blocks/booking/render-fn.php:80
 msgid "Infants"
 msgstr ""
 
-#: blocks/booking/render-fn.php:34
+#: blocks/booking/render-fn.php:81
 msgid "Book & pay"
+msgstr ""
+
+#: blocks/booking/render-fn.php:90
+msgid "Test mode: this form books in the KwaWingu sandbox. Nothing is charged. Pay with +255700000001 (paid), +255700000002 (fails) or +255700000003 (pending)."
 msgstr ""
 
 #: blocks/calculator/render-fn.php:24
@@ -185,140 +205,185 @@ msgid "You are not allowed to do this."
 msgstr ""
 
 #: includes/Admin_Page.php:109
-msgid "Connect your KwaWingu Tours account. The Developer API is a paid add-on — enable it in your KwaWingu dashboard."
+msgid "Connect your KwaWingu Tours account with the operator slug and API keys from your KwaWingu dashboard (Settings, API keys). Live keys need API access on your KwaWingu account, a paid part of the KwaWingu service."
 msgstr ""
 
-#: includes/Admin_Page.php:114
+#: includes/Admin_Page.php:110
+msgid "Test keys (kw_pk_test_ and kw_sk_test_) connect this site to the private sandbox of your KwaWingu account instead: sample tours, and bookings and payments that are never real. Use them to try every block and the on-site booking form before you go live."
+msgstr ""
+
+#: includes/Admin_Page.php:116
 msgid "Operator slug"
 msgstr ""
 
-#: includes/Admin_Page.php:118
+#: includes/Admin_Page.php:120
 msgid "Public API key"
 msgstr ""
 
 #: includes/Admin_Page.php:122
+msgid "A publishable key (kw_pk_) with the read permissions: whole-site bundle, company details, tours, availability, departures, trip calculator and read bookings."
+msgstr ""
+
+#: includes/Admin_Page.php:126
 msgid "Booking mode"
 msgstr ""
 
-#: includes/Admin_Page.php:132
+#: includes/Admin_Page.php:136
 msgid "Private API key (on-site booking only)"
 msgstr ""
 
-#: includes/Admin_Page.php:135
-msgid "Only needed for on-site booking. Stored server-side, never shown on your website."
-msgstr ""
-
 #: includes/Admin_Page.php:139
-msgid "Email me on new on-site bookings"
+msgid "A secret key (kw_sk_) with the price quotes, create bookings, take payments and inquiries permissions. Needed for on-site booking and the Inquiry Form. Stored server-side, never shown on your website."
 msgstr ""
 
 #: includes/Admin_Page.php:143
+msgid "Email me on new on-site bookings"
+msgstr ""
+
+#: includes/Admin_Page.php:147
 msgid "Send me a notification"
 msgstr ""
 
-#: includes/Admin_Page.php:145
+#: includes/Admin_Page.php:149
 msgid "Guest booking confirmations are sent by KwaWingu; this only notifies you."
 msgstr ""
 
-#: includes/Admin_Page.php:149
+#: includes/Admin_Page.php:153
 msgid "Notification email"
 msgstr ""
 
-#: includes/Admin_Page.php:153
+#: includes/Admin_Page.php:157
 msgid "Save booking leads"
 msgstr ""
 
-#: includes/Admin_Page.php:157
+#: includes/Admin_Page.php:161
 msgid "Store on-site booking guest details under Leads"
 msgstr ""
 
-#: includes/Admin_Page.php:168
+#: includes/Admin_Page.php:172
 msgid "Catalog sync"
 msgstr ""
 
 #. translators: 1: created, 2: updated, 3: unpublished
-#: includes/Admin_Page.php:175
+#: includes/Admin_Page.php:179
 #, php-format
 msgid "Last sync — created %1$d, updated %2$d, unpublished %3$d."
 msgstr ""
 
 #. translators: 1: created, 2: updated, 3: unpublished
-#: includes/Admin_Page.php:189
+#: includes/Admin_Page.php:193
 #, php-format
 msgid "Destinations — created %1$d, updated %2$d, unpublished %3$d."
 msgstr ""
 
-#: includes/Admin_Page.php:205
+#: includes/Admin_Page.php:209
 msgid "Sync now"
 msgstr ""
 
-#: includes/Admin_Page.php:225
+#: includes/Admin_Page.php:226
+msgid "Test mode."
+msgstr ""
+
+#: includes/Admin_Page.php:227
+msgid "This site reads and books in your KwaWingu sandbox. No guest is emailed and no money moves. In the on-site booking form, pay with +255700000001 (pays at once), +255700000002 (fails) or +255700000003 (stays pending). Synced tours are the sandbox tours: switch to live keys and sync again before you launch."
+msgstr ""
+
+#: includes/Admin_Page.php:232
+msgid "Your hosted KwaWingu booking pages are switched off, so the Redirect and Widget booking modes send guests to pages that do not take bookings. Choose On-site booking below, or switch the booking engine on in your KwaWingu dashboard."
+msgstr ""
+
+#: includes/Admin_Page.php:237
+#: includes/Settings.php:238
+msgid "One API key is a test key and the other a live key. Use two test keys to try the plugin against your KwaWingu sandbox, or two live keys for real bookings."
+msgstr ""
+
+#: includes/Admin_Page.php:253
 msgid "Instant resync"
 msgstr ""
 
-#: includes/Admin_Page.php:226
+#: includes/Admin_Page.php:254
 msgid "Paste these into your KwaWingu dashboard so edits to a tour reach this site in seconds instead of waiting for the next scheduled sync."
 msgstr ""
 
-#: includes/Admin_Page.php:229
+#: includes/Admin_Page.php:257
 msgid "Endpoint URL"
 msgstr ""
 
-#: includes/Admin_Page.php:235
+#: includes/Admin_Page.php:263
 msgid "Signing secret"
 msgstr ""
 
-#: includes/Admin_Page.php:238
+#: includes/Admin_Page.php:266
 msgid "Requests must send X-KW-Timestamp (unix seconds) and X-KW-Signature — the hex HMAC-SHA256 of \"{timestamp}.{body}\" using this secret. Requests older than 5 minutes are rejected."
 msgstr ""
 
-#: includes/Admin_Page.php:245
+#: includes/Admin_Page.php:273
 msgid "Regenerate secret"
 msgstr ""
 
-#: includes/Admin_Page.php:245
+#: includes/Admin_Page.php:273
 msgid "Regenerating invalidates the old secret. Update it in KwaWingu afterwards."
 msgstr ""
 
-#: includes/Api_Status.php:51
-msgid "This operator's KwaWingu plan does not include API access — enable the Developer API add-on in your KwaWingu dashboard (Booking engine → Developer API). Until then your synced tours still show, but live prices, availability, search and on-site booking are paused."
+#: includes/Api_Status.php:65
+msgid "Your KwaWingu account has no plan in force, so KwaWingu is refusing new bookings and payments from this site. Choose or renew a plan in your KwaWingu dashboard (Billing and plan). Your synced tours still show in the meantime."
 msgstr ""
 
-#: includes/Api_Status.php:53
-msgid "KwaWingu rejected the API key. Check that the public API key in Settings → KwaWingu Tours matches the one in your KwaWingu dashboard — keys can be rotated or revoked there."
+#: includes/Api_Status.php:67
+msgid "API access is not active on your KwaWingu account. Buy or renew it in your KwaWingu dashboard under Settings, API keys (the Professional plan includes it). Until then your synced tours still show, but live prices, availability, search and on-site booking are paused."
 msgstr ""
 
-#: includes/Api_Status.php:55
-msgid "The configured API key is not allowed to do this. On-site booking needs a private key with the booking scope; check the keys in Settings → KwaWingu Tours."
+#: includes/Api_Status.php:69
+msgid "KwaWingu rejected the API key. Check that the keys in Settings > KwaWingu Tours match the ones in your KwaWingu dashboard (Settings, API keys). Keys can be rotated or revoked there, and a test key only works with a test key beside it."
 msgstr ""
 
-#: includes/Api_Status.php:57
-msgid "KwaWingu does not recognise the operator slug in Settings → KwaWingu Tours. It is the last part of your booking page address, e.g. tours.kwawingu.com/your-slug."
+#: includes/Api_Status.php:72
+msgid "A publishable key (kw_pk_) was used where KwaWingu needs a secret key (kw_sk_). Put a secret key in the Private API key field in Settings > KwaWingu Tours."
 msgstr ""
 
-#: includes/Api_Status.php:59
-msgid "KwaWingu is rate-limiting this site (1000 requests per hour). The last copy of your prices and availability is being shown and the request will be retried automatically — nothing to do."
+#: includes/Api_Status.php:74
+msgid "The configured API key is not allowed to do this. Check the permissions of your keys in the KwaWingu dashboard: on-site booking needs a secret key with the quotes, bookings, payments and inquiries permissions."
+msgstr ""
+
+#: includes/Api_Status.php:76
+msgid "KwaWingu does not recognise the operator slug in Settings > KwaWingu Tours, or the KwaWingu account behind it is not active. The slug is the last part of your booking page address, e.g. tours.kwawingu.com/your-slug."
+msgstr ""
+
+#: includes/Api_Status.php:78
+msgid "KwaWingu is rate-limiting this site (1000 requests per hour, 300 in test mode). The last copy of your prices and availability is being shown and the request will be retried automatically. Nothing to do."
 msgstr ""
 
 #. translators: %s: the HTTP status or transport error
-#: includes/Api_Status.php:63
+#: includes/Api_Status.php:82
 #, php-format
 msgid "KwaWingu could not be reached (%s). The last copy of your prices and availability is being shown and the request will be retried automatically."
 msgstr ""
 
-#: includes/Api_Status.php:84
-msgid "Live availability is busy right now — please try again in a moment."
+#: includes/Api_Status.php:103
+msgid "Live availability is busy right now. Please try again in a moment."
 msgstr ""
 
-#: includes/Api_Status.php:89
+#: includes/Api_Status.php:108
 msgid "Online booking is not available at the moment. Please contact us directly."
 msgstr ""
 
-#: includes/Api_Status.php:211
+#: includes/Api_Status.php:114
+msgid "The price of this trip has changed. The new total is shown above: press Book & pay again to accept it."
+msgstr ""
+
+#: includes/Api_Status.php:117
+msgid "This price is no longer valid. Check the new total and press Book & pay again."
+msgstr ""
+
+#: includes/Api_Status.php:119
+msgid "The booking terms were updated while you were booking. Please reload the page and try again."
+msgstr ""
+
+#: includes/Api_Status.php:241
 msgid "KwaWingu Tours:"
 msgstr ""
 
-#: includes/Api_Status.php:214
+#: includes/Api_Status.php:244
 msgid "Open KwaWingu dashboard"
 msgstr ""
 
@@ -350,79 +415,91 @@ msgstr ""
 msgid "Manage your booking"
 msgstr ""
 
+#: includes/Assets.php:67
+msgid "Total"
+msgstr ""
+
 #: includes/Assets.php:68
-msgid "January"
+msgid "Choose a departure or a start date first."
 msgstr ""
 
 #: includes/Assets.php:69
-msgid "February"
-msgstr ""
-
-#: includes/Assets.php:70
-msgid "March"
+msgid "Continue to payment"
 msgstr ""
 
 #: includes/Assets.php:71
-msgid "April"
+msgid "January"
 msgstr ""
 
 #: includes/Assets.php:72
-msgid "May"
+msgid "February"
 msgstr ""
 
 #: includes/Assets.php:73
-msgid "June"
+msgid "March"
 msgstr ""
 
 #: includes/Assets.php:74
-msgid "July"
+msgid "April"
 msgstr ""
 
 #: includes/Assets.php:75
-msgid "August"
+msgid "May"
 msgstr ""
 
 #: includes/Assets.php:76
-msgid "September"
+msgid "June"
 msgstr ""
 
 #: includes/Assets.php:77
-msgid "October"
+msgid "July"
 msgstr ""
 
 #: includes/Assets.php:78
-msgid "November"
+msgid "August"
 msgstr ""
 
 #: includes/Assets.php:79
-msgid "December"
+msgid "September"
+msgstr ""
+
+#: includes/Assets.php:80
+msgid "October"
+msgstr ""
+
+#: includes/Assets.php:81
+msgid "November"
 msgstr ""
 
 #: includes/Assets.php:82
-msgid "Sun"
-msgstr ""
-
-#: includes/Assets.php:83
-msgid "Mon"
-msgstr ""
-
-#: includes/Assets.php:84
-msgid "Tue"
+msgid "December"
 msgstr ""
 
 #: includes/Assets.php:85
-msgid "Wed"
+msgid "Sun"
 msgstr ""
 
 #: includes/Assets.php:86
-msgid "Thu"
+msgid "Mon"
 msgstr ""
 
 #: includes/Assets.php:87
-msgid "Fri"
+msgid "Tue"
 msgstr ""
 
 #: includes/Assets.php:88
+msgid "Wed"
+msgstr ""
+
+#: includes/Assets.php:89
+msgid "Thu"
+msgstr ""
+
+#: includes/Assets.php:90
+msgid "Fri"
+msgstr ""
+
+#: includes/Assets.php:91
 msgid "Sat"
 msgstr ""
 
@@ -565,17 +642,17 @@ msgstr ""
 msgid "Invalid signature."
 msgstr ""
 
-#: includes/Rest_Proxy.php:216
+#: includes/Rest_Proxy.php:217
 msgid "This request needs your booking token. Use the \"Manage your booking\" link from your confirmation email or booking page."
 msgstr ""
 
-#: includes/Rest_Proxy.php:375
-#: includes/Rest_Proxy.php:397
-#: includes/Rest_Proxy.php:485
+#: includes/Rest_Proxy.php:398
+#: includes/Rest_Proxy.php:512
+#: includes/Rest_Proxy.php:600
 msgid "Too many requests. Please wait a moment."
 msgstr ""
 
-#: includes/Rest_Proxy.php:556
+#: includes/Rest_Proxy.php:680
 msgid "The request could not be completed."
 msgstr ""
 

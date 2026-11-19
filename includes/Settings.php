@@ -165,6 +165,51 @@ class Settings {
 		return bin2hex( random_bytes( 32 ) );
 	}
 
+	/** Keys from the operator's live account (kw_pk_live_ / kw_sk_live_, or an older key). */
+	const MODE_LIVE = 'live';
+
+	/** Test keys (kw_pk_test_ / kw_sk_test_): every call reaches the account's private sandbox. */
+	const MODE_TEST = 'test';
+
+	/** One live key and one test key: reads and writes would reach two different catalogues. */
+	const MODE_MIXED = 'mixed';
+
+	/**
+	 * Mode of one key, from its prefix. The API decides the mode server-side; the prefix
+	 * is how KwaWingu prints it (kw_pk_test_..., kw_sk_test_...), so it is safe to show.
+	 *
+	 * @param string $key API key.
+	 * @return string MODE_TEST, MODE_LIVE, or '' for an empty key.
+	 */
+	public static function key_mode_of( string $key ): string {
+		if ( '' === $key ) {
+			return '';
+		}
+		return 1 === preg_match( '/^kw_(pk|sk)_test_/', $key ) ? self::MODE_TEST : self::MODE_LIVE;
+	}
+
+	/**
+	 * Mode of the configured key pair.
+	 *
+	 * @return string MODE_LIVE, MODE_TEST or MODE_MIXED ('' when no key is set).
+	 */
+	public function key_mode(): string {
+		$modes = array_values( array_unique( array_filter( array( self::key_mode_of( $this->get_public_key() ), self::key_mode_of( $this->get_private_key() ) ) ) ) );
+		if ( count( $modes ) > 1 ) {
+			return self::MODE_MIXED;
+		}
+		return $modes[0] ?? '';
+	}
+
+	/**
+	 * Whether this site talks to the KwaWingu sandbox (test keys only).
+	 *
+	 * @return bool
+	 */
+	public function is_test_mode(): bool {
+		return self::MODE_TEST === $this->key_mode();
+	}
+
 	/**
 	 * Sanitize callback for register_setting.
 	 *
@@ -183,6 +228,17 @@ class Settings {
 		$notify_enabled = ! empty( $input['notify_enabled'] ) ? '1' : '';
 		$notify_email   = sanitize_email( trim( (string) ( $input['notify_email'] ?? '' ) ) );
 		$capture_leads  = ! empty( $input['capture_leads'] ) ? '1' : '';
+
+		// A live key beside a test key would read one catalogue and book into another.
+		// Saved anyway (the owner may be mid-way through swapping keys), but said plainly.
+		if ( '' !== $public_key && '' !== $private_key && self::key_mode_of( $public_key ) !== self::key_mode_of( $private_key ) && function_exists( 'add_settings_error' ) ) {
+			add_settings_error(
+				self::OPTION,
+				'kwawingu_tours_mixed_keys',
+				__( 'One API key is a test key and the other a live key. Use two test keys to try the plugin against your KwaWingu sandbox, or two live keys for real bookings.', 'kwawingu-tours' ),
+				'warning'
+			);
+		}
 
 		// The push secret is never posted by the settings form. Carry the stored value
 		// through so saving settings can never silently break the push endpoint.

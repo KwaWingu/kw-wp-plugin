@@ -106,7 +106,9 @@ class Admin_Page {
 		?>
 		<div class="wrap">
 			<h1><?php echo esc_html__( 'KwaWingu Tours', 'kwawingu-tours' ); ?></h1>
-			<p><?php echo esc_html__( 'Connect your KwaWingu Tours account. The Developer API is a paid add-on — enable it in your KwaWingu dashboard.', 'kwawingu-tours' ); ?></p>
+			<p><?php echo esc_html__( 'Connect your KwaWingu Tours account with the operator slug and API keys from your KwaWingu dashboard (Settings, API keys). Live keys need API access on your KwaWingu account, a paid part of the KwaWingu service.', 'kwawingu-tours' ); ?></p>
+			<p><?php echo esc_html__( 'Test keys (kw_pk_test_ and kw_sk_test_) connect this site to the private sandbox of your KwaWingu account instead: sample tours, and bookings and payments that are never real. Use them to try every block and the on-site booking form before you go live.', 'kwawingu-tours' ); ?></p>
+			<?php $this->render_mode_notice(); ?>
 			<form method="post" action="options.php">
 				<?php settings_fields( 'kwawingu_tours_settings_group' ); ?>
 				<table class="form-table" role="presentation">
@@ -116,7 +118,9 @@ class Admin_Page {
 					</tr>
 					<tr>
 						<th scope="row"><label for="kwawingu_tours_public_key"><?php echo esc_html__( 'Public API key', 'kwawingu-tours' ); ?></label></th>
-						<td><input name="<?php echo esc_attr( $opt ); ?>[public_key]" id="kwawingu_tours_public_key" type="text" class="regular-text" value="<?php echo esc_attr( $public_key ); ?>" autocomplete="off" /></td>
+						<td><input name="<?php echo esc_attr( $opt ); ?>[public_key]" id="kwawingu_tours_public_key" type="text" class="regular-text" value="<?php echo esc_attr( $public_key ); ?>" autocomplete="off" />
+							<p class="description"><?php echo esc_html__( 'A publishable key (kw_pk_) with the read permissions: whole-site bundle, company details, tours, availability, departures, trip calculator and read bookings.', 'kwawingu-tours' ); ?></p>
+						</td>
 					</tr>
 					<tr>
 						<th scope="row"><label for="kwawingu_tours_booking_mode"><?php echo esc_html__( 'Booking mode', 'kwawingu-tours' ); ?></label></th>
@@ -132,7 +136,7 @@ class Admin_Page {
 						<th scope="row"><label for="kwawingu_tours_private_key"><?php echo esc_html__( 'Private API key (on-site booking only)', 'kwawingu-tours' ); ?></label></th>
 						<td>
 							<input name="<?php echo esc_attr( $opt ); ?>[private_key]" id="kwawingu_tours_private_key" type="password" class="regular-text" value="<?php echo esc_attr( $this->settings->get_private_key() ); ?>" autocomplete="off" />
-							<p class="description"><?php echo esc_html__( 'Only needed for on-site booking. Stored server-side, never shown on your website.', 'kwawingu-tours' ); ?></p>
+							<p class="description"><?php echo esc_html__( 'A secret key (kw_sk_) with the price quotes, create bookings, take payments and inquiries permissions. Needed for on-site booking and the Inquiry Form. Stored server-side, never shown on your website.', 'kwawingu-tours' ); ?></p>
 						</td>
 					</tr>
 					<tr>
@@ -209,6 +213,30 @@ class Admin_Page {
 		// The sync and push sections belong inside .wrap too: outside it they render
 		// without the admin page gutter and are missed by anything reading the page.
 		echo '</div>';
+	}
+
+	/**
+	 * Says which KwaWingu account the configured keys reach: live, the sandbox, or both.
+	 *
+	 * @return void
+	 */
+	private function render_mode_notice(): void {
+		$mode = $this->settings->key_mode();
+		if ( Settings::MODE_TEST === $mode ) {
+			echo '<div class="notice notice-info inline"><p><strong>' . esc_html__( 'Test mode.', 'kwawingu-tours' ) . '</strong> '
+				. esc_html__( 'This site reads and books in your KwaWingu sandbox. No guest is emailed and no money moves. In the on-site booking form, pay with +255700000001 (pays at once), +255700000002 (fails) or +255700000003 (stays pending). Synced tours are the sandbox tours: switch to live keys and sync again before you launch.', 'kwawingu-tours' )
+				. '</p></div>';
+		}
+		if ( in_array( $this->settings->get_booking_mode(), array( 'redirect', 'widget' ), true ) && 'off' === get_option( Sync::OPTION_HOSTED_BOOKING, '' ) ) {
+			echo '<div class="notice notice-warning inline"><p>'
+				. esc_html__( 'Your hosted KwaWingu booking pages are switched off, so the Redirect and Widget booking modes send guests to pages that do not take bookings. Choose On-site booking below, or switch the booking engine on in your KwaWingu dashboard.', 'kwawingu-tours' )
+				. '</p></div>';
+		}
+		if ( Settings::MODE_MIXED === $mode ) {
+			echo '<div class="notice notice-error inline"><p>'
+				. esc_html__( 'One API key is a test key and the other a live key. Use two test keys to try the plugin against your KwaWingu sandbox, or two live keys for real bookings.', 'kwawingu-tours' )
+				. '</p></div>';
+		}
 	}
 
 	/**

@@ -90,3 +90,20 @@ test( 'forwards caller headers (X-Portal-Token) on GET, keeps them on the nonce 
 	expect( calls[ 2 ].headers[ 'X-WP-Nonce' ] ).toBe( 'fresh' );
 	expect( calls[ 0 ].url ).not.toMatch( /tok-1/ );
 } );
+
+test( 'a refusal keeps the REST error code and data (price_changed carries the new quote)', async () => {
+	global.fetch = jest.fn( () =>
+		jsonResponse( false, 409, {
+			code: 'price_changed',
+			message: 'The price of this trip has changed.',
+			data: { status: 409, quote: { quoteId: 'q-2', totalAmount: 5100, currency: 'USD' } },
+		} )
+	);
+	const proxy = loadProxy( 'n' );
+	await expect( proxy.post( '/bookings', {} ) ).rejects.toMatchObject( {
+		message: 'The price of this trip has changed.',
+		status: 409,
+		code: 'price_changed',
+		data: { quote: { quoteId: 'q-2' } },
+	} );
+} );

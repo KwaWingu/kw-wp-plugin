@@ -49,7 +49,15 @@
 				} );
 			}
 			return resp.json().then( function ( body ) {
-				if ( ! resp.ok ) { throw new Error( ( body && body.message ) || cfg.i18n.error ); }
+				if ( ! resp.ok ) {
+					// Keep the REST error's code and data: a 409 price_changed carries the
+					// re-priced quote in data.quote.
+					var err = new Error( ( body && body.message ) || cfg.i18n.error );
+					err.status = resp.status;
+					err.code = ( body && body.code ) || '';
+					err.data = ( body && body.data ) || {};
+					throw err;
+				}
 				return body;
 			} );
 		} );

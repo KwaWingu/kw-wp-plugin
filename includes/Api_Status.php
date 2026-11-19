@@ -14,8 +14,8 @@ if ( ! defined( 'ABSPATH' ) ) {
 /**
  * Two audiences see an API failure and they need different sentences.
  *
- * The *site owner* needs to know what to do: enable the paid Developer API add-on,
- * fix the key, fix the slug — or nothing, because the API is merely busy and the
+ * The *site owner* needs to know what to do: buy or renew API access, fix the key,
+ * fix the slug, or nothing, because the API is merely busy and the
  * plugin is already showing the last good copy. A *visitor* must never learn any
  * of that; they get a quiet empty state or a "try again in a moment".
  *
@@ -27,16 +27,29 @@ class Api_Status {
 	/** Option holding the last recorded failure (or nothing when the API is healthy). */
 	const OPTION = 'kwawingu_tours_api_status';
 
-	/** Dashboard path where the operator enables the Developer API add-on. */
-	const DASHBOARD_PATH = '/dashboard/booking-engine';
+	/** Dashboard page where the operator buys or renews API access and manages keys. */
+	const DASHBOARD_PATH = '/dashboard/settings/api-keys';
+
+	/** Dashboard page where the operator chooses or renews their KwaWingu plan. */
+	const BILLING_PATH = '/dashboard/billing';
 
 	/**
-	 * URL of the dashboard page where the operator enables the Developer API add-on.
+	 * URL of the dashboard page where the operator buys API access and manages keys.
 	 *
 	 * @return string
 	 */
 	public static function dashboard_url(): string {
 		return Booking::hosted_base() . self::DASHBOARD_PATH;
+	}
+
+	/**
+	 * The dashboard page that fixes this refusal: billing for a plan refusal, API keys otherwise.
+	 *
+	 * @param string $code The API error code of the refusal.
+	 * @return string
+	 */
+	public static function fix_url( string $code ): string {
+		return Booking::hosted_base() . ( 'plan_required' === $code ? self::BILLING_PATH : self::DASHBOARD_PATH );
 	}
 
 	/**
@@ -48,15 +61,21 @@ class Api_Status {
 	public static function owner_message( Api_Exception $e ): string {
 		switch ( $e->kind() ) {
 			case Api_Exception::KIND_ENTITLEMENT:
-				return __( 'This operator\'s KwaWingu plan does not include API access — enable the Developer API add-on in your KwaWingu dashboard (Booking engine → Developer API). Until then your synced tours still show, but live prices, availability, search and on-site booking are paused.', 'kwawingu-tours' );
+				if ( 'plan_required' === $e->get_code_string() || 402 === $e->get_status() ) {
+					return __( 'Your KwaWingu account has no plan in force, so KwaWingu is refusing new bookings and payments from this site. Choose or renew a plan in your KwaWingu dashboard (Billing and plan). Your synced tours still show in the meantime.', 'kwawingu-tours' );
+				}
+				return __( 'API access is not active on your KwaWingu account. Buy or renew it in your KwaWingu dashboard under Settings, API keys (the Professional plan includes it). Until then your synced tours still show, but live prices, availability, search and on-site booking are paused.', 'kwawingu-tours' );
 			case Api_Exception::KIND_AUTH:
-				return __( 'KwaWingu rejected the API key. Check that the public API key in Settings → KwaWingu Tours matches the one in your KwaWingu dashboard — keys can be rotated or revoked there.', 'kwawingu-tours' );
+				return __( 'KwaWingu rejected the API key. Check that the keys in Settings > KwaWingu Tours match the ones in your KwaWingu dashboard (Settings, API keys). Keys can be rotated or revoked there, and a test key only works with a test key beside it.', 'kwawingu-tours' );
 			case Api_Exception::KIND_SCOPE:
-				return __( 'The configured API key is not allowed to do this. On-site booking needs a private key with the booking scope; check the keys in Settings → KwaWingu Tours.', 'kwawingu-tours' );
+				if ( 'publishable_key_read_only' === $e->get_code_string() ) {
+					return __( 'A publishable key (kw_pk_) was used where KwaWingu needs a secret key (kw_sk_). Put a secret key in the Private API key field in Settings > KwaWingu Tours.', 'kwawingu-tours' );
+				}
+				return __( 'The configured API key is not allowed to do this. Check the permissions of your keys in the KwaWingu dashboard: on-site booking needs a secret key with the quotes, bookings, payments and inquiries permissions.', 'kwawingu-tours' );
 			case Api_Exception::KIND_NOT_FOUND:
-				return __( 'KwaWingu does not recognise the operator slug in Settings → KwaWingu Tours. It is the last part of your booking page address, e.g. tours.kwawingu.com/your-slug.', 'kwawingu-tours' );
+				return __( 'KwaWingu does not recognise the operator slug in Settings > KwaWingu Tours, or the KwaWingu account behind it is not active. The slug is the last part of your booking page address, e.g. tours.kwawingu.com/your-slug.', 'kwawingu-tours' );
 			case Api_Exception::KIND_RATE_LIMITED:
-				return __( 'KwaWingu is rate-limiting this site (1000 requests per hour). The last copy of your prices and availability is being shown and the request will be retried automatically — nothing to do.', 'kwawingu-tours' );
+				return __( 'KwaWingu is rate-limiting this site (1000 requests per hour, 300 in test mode). The last copy of your prices and availability is being shown and the request will be retried automatically. Nothing to do.', 'kwawingu-tours' );
 			case Api_Exception::KIND_TRANSIENT:
 				return sprintf(
 					/* translators: %s: the HTTP status or transport error */
@@ -81,12 +100,23 @@ class Api_Status {
 		switch ( $e->kind() ) {
 			case Api_Exception::KIND_RATE_LIMITED:
 			case Api_Exception::KIND_TRANSIENT:
-				return __( 'Live availability is busy right now — please try again in a moment.', 'kwawingu-tours' );
+				return __( 'Live availability is busy right now. Please try again in a moment.', 'kwawingu-tours' );
 			case Api_Exception::KIND_ENTITLEMENT:
 			case Api_Exception::KIND_AUTH:
 			case Api_Exception::KIND_SCOPE:
 			case Api_Exception::KIND_NOT_FOUND:
 				return __( 'Online booking is not available at the moment. Please contact us directly.', 'kwawingu-tours' );
+		}
+		// Checkout refusals the API words for the integrator, not the guest: the on-site
+		// form handles each one, and the guest gets a sentence that says what to do.
+		switch ( $e->get_code_string() ) {
+			case 'price_changed':
+				return __( 'The price of this trip has changed. The new total is shown above: press Book & pay again to accept it.', 'kwawingu-tours' );
+			case 'quote_expired':
+			case 'quote_required':
+				return __( 'This price is no longer valid. Check the new total and press Book & pay again.', 'kwawingu-tours' );
+			case 'policies_changed':
+				return __( 'The booking terms were updated while you were booking. Please reload the page and try again.', 'kwawingu-tours' );
 		}
 		// Business refusals (price changed, sold out, invalid input) are written by the
 		// API for the guest and are safe to relay. Api_Client escapes the message when
@@ -210,8 +240,8 @@ class Api_Status {
 		$class = $owner_action ? 'notice notice-error' : 'notice notice-warning';
 		echo '<div class="' . esc_attr( $class ) . '"><p><strong>' . esc_html__( 'KwaWingu Tours:', 'kwawingu-tours' ) . '</strong> '
 			. esc_html( (string) $last['message'] );
-		if ( Api_Exception::KIND_ENTITLEMENT === ( $last['kind'] ?? '' ) ) {
-			echo ' <a href="' . esc_url( self::dashboard_url() ) . '" target="_blank" rel="noopener">' . esc_html__( 'Open KwaWingu dashboard', 'kwawingu-tours' ) . '</a>';
+		if ( in_array( (string) ( $last['kind'] ?? '' ), array( Api_Exception::KIND_ENTITLEMENT, Api_Exception::KIND_AUTH, Api_Exception::KIND_SCOPE ), true ) ) {
+			echo ' <a href="' . esc_url( self::fix_url( (string) ( $last['code'] ?? '' ) ) ) . '" target="_blank" rel="noopener">' . esc_html__( 'Open KwaWingu dashboard', 'kwawingu-tours' ) . '</a>';
 		}
 		echo '</p></div>';
 	}

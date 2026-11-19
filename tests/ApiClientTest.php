@@ -98,6 +98,32 @@ namespace KwaWingu\Tours\Tests {
             }
         }
 
+        public function test_plan_required_string_error_shape_is_parsed(): void {
+            // The platform-wide 402 answers { "error": "PLAN_REQUIRED", "message": ... }:
+            // a string, not the developer-API envelope.
+            Functions\when( 'wp_remote_post' )->justReturn(
+                array( 'code' => 402, 'body' => '{"error":"PLAN_REQUIRED","message":"Choose a plan to continue."}' )
+            );
+            Functions\when( 'get_option' )->justReturn( array( 'slug' => 'acme', 'public_key' => 'kw_pub', 'private_key' => 'kw_priv' ) );
+            try {
+                $this->client()->post( '/bookings', array() );
+                $this->fail( 'Expected Api_Exception' );
+            } catch ( Api_Exception $e ) {
+                $this->assertSame( 'plan_required', $e->get_code_string() );
+                $this->assertSame( 'Choose a plan to continue.', $e->getMessage() );
+                $this->assertSame( 402, $e->get_status() );
+                $this->assertSame( Api_Exception::KIND_ENTITLEMENT, $e->kind() );
+            }
+        }
+
+        public function test_get_site_asks_only_for_the_sections_the_sync_writes(): void {
+            Functions\expect( 'wp_remote_get' )->once()->andReturnUsing( function ( $url, $args ) {
+                $this->assertStringContainsString( '/acme/site?include=profile%2Ctours%2Cdestinations', $url );
+                return array( 'code' => 200, 'body' => '{"tours":[],"destinations":[]}' );
+            } );
+            $this->assertSame( array(), $this->client()->get_site()['tours'] );
+        }
+
         public function test_get_throws_on_transport_error(): void {
             Functions\when( 'wp_remote_get' )->justReturn( new \WP_Error_Stub() );
             $this->expectException( Api_Exception::class );

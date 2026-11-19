@@ -1,6 +1,24 @@
 /**
- * kwawingu/availability-calendar view: fetch departures, paint a month grid.
+ * kwawingu/availability-calendar view: fetch a month's availability, paint a month grid.
  */
+
+/**
+ * Days of a GET /tours/{slug}/availability answer (`{ dates: [...] }`) in the shape
+ * the month grid reads: a sold-out or cancelled date shows as 0 seats.
+ *
+ * @param {Object} res Proxy response.
+ * @return {Array<{date:string,availableSeats:number}>}
+ */
+function kwawinguToursAvailabilityDays( res ) {
+	return ( ( res && res.dates ) || [] ).map( function ( d ) {
+		var status = String( d.status || 'available' ).toLowerCase();
+		return {
+			date: String( d.date || '' ),
+			availableSeats: status === 'available' ? Number( d.availableSeats || 0 ) : 0
+		};
+	} );
+}
+
 ( function () {
 	'use strict';
 	// English fallbacks; localized names come from window.kwawinguToursProxy.i18n at render time.
@@ -24,11 +42,29 @@
 		var year = now.getUTCFullYear();
 		var month = now.getUTCMonth();
 		var departures = [];
+		var loaded = {};
 
-		window.kwawinguToursProxy.get( '/departures', { tourSlug: tourSlug } ).then( function ( res ) {
-			departures = ( res && res.data ) || [];
-			render();
-		} ).catch( function () { render(); } );
+		function pad2( n ) { return ( n < 10 ? '0' : '' ) + n; }
+
+		// GET /tours/{slug}/availability?month=YYYY-MM, one month at a time: it applies
+		// stop-sell, the operator's minimum notice and agent allotments, which the raw
+		// /departures list does not. A key without availability:read falls back to it.
+		function load() {
+			var key = year + '-' + pad2( month + 1 );
+			if ( loaded[ key ] ) { return; }
+			loaded[ key ] = true;
+			window.kwawinguToursProxy.get( '/availability', { tourSlug: tourSlug, month: key } ).then( function ( res ) {
+				departures = departures.concat( kwawinguToursAvailabilityDays( res ) );
+				render();
+			} ).catch( function () {
+				return window.kwawinguToursProxy.get( '/departures', { tourSlug: tourSlug } ).then( function ( res ) {
+					departures = departures.concat( ( res && res.data ) || [] );
+					render();
+				} );
+			} ).catch( function () { render(); } );
+		}
+		render();
+		load();
 
 		function header() {
 			head.textContent = '';
@@ -55,6 +91,7 @@
 			if ( month < 0 ) { month = 11; year--; }
 			if ( month > 11 ) { month = 0; year++; }
 			render();
+			load();
 		}
 
 		function render() {
@@ -100,3 +137,8 @@
 		Array.prototype.forEach.call( document.querySelectorAll( '.kwt-availcal' ), init );
 	} );
 }() );
+
+/* Testable exports (ignored in the browser). */
+if ( typeof module !== 'undefined' && module.exports ) {
+	module.exports = { availabilityDays: kwawinguToursAvailabilityDays };
+}

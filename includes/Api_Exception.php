@@ -21,13 +21,20 @@ if ( ! defined( 'ABSPATH' ) ) {
  */
 class Api_Exception extends \RuntimeException {
 
-	/** The operator's plan does not include API access, or it has lapsed (403 api_access_required). */
+	/**
+	 * The operator's KwaWingu account is not entitled: API access is not active
+	 * (403 api_access_required) or no KwaWingu plan is in force (402 plan_required).
+	 */
 	const KIND_ENTITLEMENT = 'entitlement';
 
 	/** The key is missing, invalid, revoked or belongs to another operator (401). */
 	const KIND_AUTH = 'auth';
 
-	/** The key is valid but lacks the scope the endpoint needs (403 api_key_scope_missing). */
+	/**
+	 * The key is valid but cannot do this: a missing scope (403 api_key_scope_missing), a
+	 * publishable key used for a write (403 publishable_key_read_only), or a call test mode
+	 * does not offer (403 test_mode_unsupported).
+	 */
 	const KIND_SCOPE = 'scope';
 
 	/** The operator slug or the resource does not exist (404). */
@@ -50,15 +57,34 @@ class Api_Exception extends \RuntimeException {
 	private $code_string;
 
 	/**
+	 * The decoded error body, for refusals that carry data beside the error
+	 * (409 price_changed carries the re-priced `quote`).
+	 *
+	 * @var array<string,mixed>
+	 */
+	private $details;
+
+	/**
 	 * Constructor.
 	 *
-	 * @param string $message     Human-readable error message.
-	 * @param int    $status      HTTP status code (0 for a transport failure).
-	 * @param string $code_string Machine-readable error code string.
+	 * @param string              $message     Human-readable error message.
+	 * @param int                 $status      HTTP status code (0 for a transport failure).
+	 * @param string              $code_string Machine-readable error code string.
+	 * @param array<string,mixed> $details     Decoded error body (optional).
 	 */
-	public function __construct( string $message, int $status = 0, string $code_string = '' ) {
+	public function __construct( string $message, int $status = 0, string $code_string = '', array $details = array() ) {
 		parent::__construct( $message, $status );
 		$this->code_string = $code_string;
+		$this->details     = $details;
+	}
+
+	/**
+	 * The decoded error body (empty when the API sent none).
+	 *
+	 * @return array<string,mixed>
+	 */
+	public function get_details(): array {
+		return $this->details;
 	}
 
 	/**
@@ -91,11 +117,15 @@ class Api_Exception extends \RuntimeException {
 		$status = $this->get_status();
 		switch ( $this->code_string ) {
 			case 'api_access_required':
+			case 'plan_required':
 				return self::KIND_ENTITLEMENT;
 			case 'api_key_required':
 			case 'api_key_invalid':
 				return self::KIND_AUTH;
 			case 'api_key_scope_missing':
+			case 'publishable_key_read_only':
+			case 'demo_read_only':
+			case 'test_mode_unsupported':
 			case 'secret_key_in_browser':
 			case 'origin_not_allowed':
 				return self::KIND_SCOPE;
@@ -106,6 +136,10 @@ class Api_Exception extends \RuntimeException {
 		}
 		if ( 401 === $status ) {
 			return self::KIND_AUTH;
+		}
+		if ( 402 === $status ) {
+			// 402 is the "no KwaWingu plan in force" refusal, whatever the body says.
+			return self::KIND_ENTITLEMENT;
 		}
 		if ( 403 === $status ) {
 			// A 403 with no code is, on this API, the entitlement gate.

@@ -24,6 +24,8 @@ namespace KwaWingu\Tours\Tests {
             Functions\when( 'shortcode_atts' )->alias( static function ( $defaults, $atts ) {
                 return array_merge( $defaults, (array) $atts );
             } );
+            Functions\when( 'get_option' )->justReturn( array() );
+            Functions\when( 'get_posts' )->justReturn( array() );
         }
         protected function tearDown(): void { Monkey\tearDown(); parent::tearDown(); }
 

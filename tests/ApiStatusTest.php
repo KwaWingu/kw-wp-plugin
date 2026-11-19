@@ -62,6 +62,12 @@ class ApiStatusTest extends TestCase {
 			'502'                       => array( new Api_Exception( 'KwaWingu API returned status 502.', 502 ), Api_Exception::KIND_TRANSIENT ),
 			'transport (status 0)'      => array( new Api_Exception( 'Request to KwaWingu API failed: cURL error 28', 0 ), Api_Exception::KIND_TRANSIENT ),
 			'409 business refusal'      => array( new Api_Exception( 'Price changed', 409, 'price_changed' ), Api_Exception::KIND_OTHER ),
+			'402 plan_required'         => array( new Api_Exception( 'No plan', 402, 'plan_required' ), Api_Exception::KIND_ENTITLEMENT ),
+			'402 with no code'          => array( new Api_Exception( 'Payment required', 402 ), Api_Exception::KIND_ENTITLEMENT ),
+			'403 publishable read-only' => array( new Api_Exception( 'kw_pk_ is read-only', 403, 'publishable_key_read_only' ), Api_Exception::KIND_SCOPE ),
+			'403 test_mode_unsupported' => array( new Api_Exception( 'not in test mode', 403, 'test_mode_unsupported' ), Api_Exception::KIND_SCOPE ),
+			'403 demo_read_only'        => array( new Api_Exception( 'demo', 403, 'demo_read_only' ), Api_Exception::KIND_SCOPE ),
+			'400 test_phone_required'   => array( new Api_Exception( 'Use +255700000001', 400, 'test_phone_required' ), Api_Exception::KIND_OTHER ),
 		);
 	}
 
@@ -82,13 +88,36 @@ class ApiStatusTest extends TestCase {
 
 	public function test_owner_message_for_entitlement_names_the_paid_add_on(): void {
 		$msg = Api_Status::owner_message( new Api_Exception( 'api_access_required', 403, 'api_access_required' ) );
-		$this->assertStringContainsString( 'plan does not include API access', $msg );
-		$this->assertStringContainsString( 'Developer API', $msg );
+		$this->assertStringContainsString( 'API access is not active', $msg );
+		$this->assertStringContainsString( 'Settings, API keys', $msg );
+		$this->assertStringNotContainsString( 'free', strtolower( $msg ) );
+		$this->assertStringNotContainsString( 'trial', strtolower( $msg ) );
+	}
+
+	public function test_owner_message_for_plan_required_points_at_billing(): void {
+		$e   = new Api_Exception( 'No plan', 402, 'plan_required' );
+		$msg = Api_Status::owner_message( $e );
+		$this->assertStringContainsString( 'no plan in force', $msg );
+		$this->assertStringEndsWith( '/dashboard/billing', Api_Status::fix_url( 'plan_required' ) );
+		$this->assertStringEndsWith( '/dashboard/settings/api-keys', Api_Status::fix_url( 'api_access_required' ) );
+	}
+
+	public function test_owner_message_for_publishable_key_on_a_write_names_the_secret_key(): void {
+		$msg = Api_Status::owner_message( new Api_Exception( 'x', 403, 'publishable_key_read_only' ) );
+		$this->assertStringContainsString( 'kw_sk_', $msg );
+		$this->assertStringContainsString( 'Private API key', $msg );
+	}
+
+	public function test_new_owner_copy_has_no_em_dashes(): void {
+		foreach ( $this->kinds() as $pair ) {
+			$this->assertStringNotContainsString( "\u{2014}", Api_Status::owner_message( $pair[0] ) );
+			$this->assertStringNotContainsString( "\u{2014}", Api_Status::visitor_message( $pair[0] ) );
+		}
 	}
 
 	public function test_owner_message_for_401_points_at_the_public_key(): void {
 		$msg = Api_Status::owner_message( new Api_Exception( 'Invalid or revoked API key', 401, 'api_key_invalid' ) );
-		$this->assertStringContainsString( 'public API key', $msg );
+		$this->assertStringContainsString( 'rejected the API key', $msg );
 	}
 
 	public function test_owner_message_for_429_and_5xx_says_nothing_to_do(): void {
@@ -111,8 +140,15 @@ class ApiStatusTest extends TestCase {
 	}
 
 	public function test_visitor_message_relays_business_refusals_verbatim(): void {
-		$e = new Api_Exception( 'The price changed while you were booking.', 409, 'price_changed' );
-		$this->assertSame( 'The price changed while you were booking.', Api_Status::visitor_message( $e ) );
+		$e = new Api_Exception( 'Not enough seats available. Available: 3', 409, 'conflict' );
+		$this->assertSame( 'Not enough seats available. Available: 3', Api_Status::visitor_message( $e ) );
+	}
+
+	public function test_visitor_message_rewords_checkout_refusals_written_for_integrators(): void {
+		$e = new Api_Exception( 'The price changed since this quote was issued. Show the guest the new total and re-submit with the new quoteId.', 409, 'price_changed' );
+		$this->assertStringContainsString( 'Book & pay again', Api_Status::visitor_message( $e ) );
+		$this->assertStringNotContainsString( 'quoteId', Api_Status::visitor_message( $e ) );
+		$this->assertStringNotContainsString( 'quoteId', Api_Status::visitor_message( new Api_Exception( 'v2 requires the quoteId', 400, 'quote_required' ) ) );
 	}
 
 	public function test_failure_is_recorded_and_cleared_on_success(): void {
@@ -157,8 +193,9 @@ class ApiStatusTest extends TestCase {
 		$html = (string) ob_get_clean();
 
 		$this->assertStringContainsString( 'notice-error', $html );
-		$this->assertStringContainsString( 'plan does not include API access', $html );
+		$this->assertStringContainsString( 'API access is not active', $html );
 		$this->assertStringContainsString( Api_Status::dashboard_url(), $html );
+		$this->assertStringEndsWith( '/dashboard/settings/api-keys', Api_Status::dashboard_url() );
 	}
 
 	public function test_retryable_notice_only_shows_on_the_plugin_settings_page(): void {

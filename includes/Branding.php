@@ -73,8 +73,10 @@ class Branding {
 		$brand = array(
 			'name'        => sanitize_text_field( (string) ( $profile['name'] ?? '' ) ),
 			'logo'        => esc_url_raw( (string) ( $profile['logoUrl'] ?? '' ) ),
-			'primary'     => (string) sanitize_hex_color( (string) ( $profile['brandPrimary'] ?? '' ) ),
-			'accent'      => (string) sanitize_hex_color( (string) ( $profile['brandAccent'] ?? '' ) ),
+			// OperatorProfile names them brandPrimaryColor / brandAccentColor; the short names
+			// never existed in the API, so no brand colour was ever applied before 1.15.0.
+			'primary'     => (string) sanitize_hex_color( (string) ( $profile['brandPrimaryColor'] ?? $profile['brandPrimary'] ?? '' ) ),
+			'accent'      => (string) sanitize_hex_color( (string) ( $profile['brandAccentColor'] ?? $profile['brandAccent'] ?? '' ) ),
 			'description' => sanitize_text_field( (string) ( $profile['description'] ?? '' ) ),
 		);
 		update_option( self::OPTION, $brand );

@@ -2,7 +2,7 @@
 
 Build a fast, SEO-friendly tour-operator website on your [KwaWingu Tours](https://tours.kwawingu.com) data. This plugin syncs your tour catalog into native WordPress content, gives you blocks + a one-click setup wizard, and gets you a live site in minutes.
 
-> **Requires a paid KwaWingu Developer API add-on.** The plugin is free and GPL-licensed; it connects to your own KwaWingu account using your operator slug + API key. Enable API access in your KwaWingu dashboard (Developer API).
+> **Requires API access on a KwaWingu Tours operator account** (a paid part of the KwaWingu service: included in Professional, or bought separately). The plugin is GPL-licensed and has no paid tiers; it connects to your own KwaWingu account using your operator slug and API keys. Test keys (`kw_pk_test_`, `kw_sk_test_`) connect it to your account's private sandbox so you can try it before going live.
 
 ## Features
 
@@ -11,7 +11,7 @@ Build a fast, SEO-friendly tour-operator website on your [KwaWingu Tours](https:
 - **Media** — tour cover images and gallery photos are sideloaded into your WordPress media library so they're served from your own domain.
 - **Blocks** — Tours Grid, Tour Detail, Featured Tours, Book Button, Reviews, Destinations Grid, Tour Search, Trip Calculator, On-site Booking Form, Gallery, Availability Calendar Inquiry Form (+ classic-theme shortcodes for all twelve).
 - **One-click setup** — the wizard pulls your branding, scaffolds Home / Tours / About / Contact pages, and imports your tours.
-- **Booking** — redirect guests to your hosted KwaWingu booking page, embed the KwaWingu widget, or use On-site mode for a fully in-WordPress booking + Snippe payment flow (requires private API key; keys are proxied server-side and never reach the browser).
+- **Booking** — redirect guests to your hosted KwaWingu booking page, embed the KwaWingu widget, or use On-site mode for a fully in-WordPress booking and payment flow: scheduled departures, private and group trips on a chosen date, accommodation levels, the quoted price held with `quoteId`, and payment through the operator's own gateway (Snippe push, or the Pesapal / DPO / PayPal page). Requires the private API key; keys are proxied server-side and never reach the browser.
 - **Operator notifications + leads** — on-site bookings can trigger an email to the operator and save guest details as a Lead in WordPress admin. Guest confirmations are still sent by KwaWingu.
 - **Internationalization** — ships with a `.pot` template; every user-facing string uses the `kwawingu-tours` text domain. Translate via Loco Translate or GlotPress.
 - **Keeps your edits** — once you edit a synced tour, sync stops overwriting your content.
@@ -28,7 +28,7 @@ Then activate the plugin in WordPress. Nothing to build: the plugin autoloads it
 
 ## Configure
 
-1. In your KwaWingu dashboard, enable the **Developer API** (paid add-on — without it every call answers `403 api_access_required`) and create a **publishable** key with your WordPress site address as its **allowed origin**. For the Inquiry Form or on-site booking also create a **secret** key with `inquiries:write`, `quotes:write`, `bookings:write`, `payments:write`, `bookings:read`.
+1. In your KwaWingu dashboard (**Settings, API keys**) create a **publishable** key (`site:read`, `profile:read`, `tours:read`, `availability:read`, `departures:read`, `calculator:read`, `bookings:read`) and, for the Inquiry Form or on-site booking, a **secret** key (`inquiries:write`, `quotes:write`, `bookings:write`, `payments:write`). Live keys need API access on the account (without it every call answers `403 api_access_required`); the **Test** tab issues sandbox keys. Use two live or two test keys, never one of each.
 2. **Settings → KwaWingu Tours** — enter your operator slug + public API key (and the private key if needed), choose a booking mode, save.
 3. **Settings → KwaWingu Setup** — click **Build my site**.
 4. Visit your site.

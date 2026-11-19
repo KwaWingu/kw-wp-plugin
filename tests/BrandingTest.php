@@ -22,7 +22,8 @@ class BrandingTest extends TestCase {
         $api = Mockery::mock( Api_Client::class );
         $api->shouldReceive( 'get' )->with( '/profile' )->andReturn( array(
             'name' => 'Serengeti Tours', 'logoUrl' => 'https://img/logo.png',
-            'brandPrimary' => '#0a4a3a', 'brandAccent' => '#e8920a', 'description' => 'Safaris.',
+            // Field names exactly as GET /api/v1/{slug}/profile returns them (verified live 2026-11-19).
+            'brandPrimaryColor' => '#0a4a3a', 'brandAccentColor' => '#e8920a', 'description' => 'Safaris.',
         ) );
         $stored = array();
         Functions\when( 'update_option' )->alias( static function ( $k, $v ) use ( &$stored ) { $stored[ $k ] = $v; return true; } );
@@ -31,6 +32,7 @@ class BrandingTest extends TestCase {
         $this->assertSame( 'Serengeti Tours', $brand['name'] );
         $this->assertSame( '#0a4a3a', $brand['primary'] );
         $this->assertSame( '#0a4a3a', $stored['kwawingu_tours_brand']['primary'] );
+        $this->assertSame( '#e8920a', $brand['accent'] );
     }
 
     public function test_apply_returns_empty_on_api_error(): void {

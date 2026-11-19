@@ -1,40 +1,106 @@
-name: Deploy to WordPress.org
+name: Release to WordPress.org
+run-name: Release ${{ github.ref_name }} to WordPress.org
+# Full release on a version tag:
+#   1. bump "Version:" in kwawingu-tours.php, "Stable tag:" + changelog in readme.txt, merge to main
+#   2. git tag v1.2.3 && git push origin v1.2.3
+# The tag must match both. CI (tests, phpcs, JS build, integration) and Plugin Check on the
+# shipped files must pass before anything reaches the WordPress.org SVN repository.
+# Secrets: SVN_USERNAME (kwawingu) and SVN_PASSWORD (the SVN password from
+# https://profiles.wordpress.org/me/profile/edit/group/3/?screen=svn-password).
+# The SVN repository exists only once the plugin is approved on WordPress.org.
 on:
   push:
     tags:
       - 'v*'
 
+permissions:
+  contents: read
+
+concurrency:
+  group: wporg-release
+  cancel-in-progress: false
+
 jobs:
-  deploy:
-    name: Publish to WordPress.org SVN
+  ci:
+    uses: ./.github/workflows/ci.yml
+
+  verify:
+    name: Version and Plugin Check
+    needs: ci
     runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.version.outputs.version }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4.4.0
 
-      - uses: shivammathur/setup-php@v2
-        with:
-          php-version: '8.1'
-          coverage: none
+      - name: Tag must match the plugin header and readme Stable tag
+        id: version
+        run: |
+          tag="${GITHUB_REF_NAME#v}"
+          header=$(sed -n 's/^[ *]*Version:[[:space:]]*//p' kwawingu-tours.php | head -1 | tr -d '\r ')
+          stable=$(sed -n 's/^Stable tag:[[:space:]]*//p' readme.txt | head -1 | tr -d '\r ')
+          echo "tag=$tag header=$header stable=$stable"
+          if [ "$tag" != "$header" ] || [ "$tag" != "$stable" ]; then
+            echo "::error::Tag $GITHUB_REF_NAME must equal Version ($header) and Stable tag ($stable)"
+            exit 1
+          fi
+          grep -q "^= $tag =" readme.txt || { echo "::error::readme.txt has no changelog entry '= $tag ='"; exit 1; }
+          echo "version=$tag" >> "$GITHUB_OUTPUT"
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020  # v4.4.0
         with:
           node-version: '20'
-
-      # Build the distributable exactly as it ships: the compiled editor block
-      # bundles under build/. The plugin has no runtime PHP dependencies and
-      # autoloads includes/ itself, so vendor/ is not built and is .distignored.
       - name: Build editor block bundles
         run: |
           npm ci
           npm run build
 
-      # Publishes to the SVN trunk + a tag matching the plugin's Stable tag,
-      # and syncs .wordpress-org/ assets (icon, banners, screenshots).
-      # Files listed in .distignore are excluded from the SVN checkout.
+      # The same file set the SVN deploy ships (.distignore applied).
+      - name: Assemble the shipped files
+        run: |
+          mkdir -p "$RUNNER_TEMP/ship/kwawingu-tours"
+          rsync -a --exclude-from=.distignore --exclude=.git ./ "$RUNNER_TEMP/ship/kwawingu-tours/"
+          echo "SHIP_DIR=$RUNNER_TEMP/ship/kwawingu-tours" >> "$GITHUB_ENV"
+          find "$RUNNER_TEMP/ship/kwawingu-tours" -type f | wc -l
+
+      - name: Plugin Check
+        uses: wordpress/plugin-check-action@10857da14b6c2246d15402b3e69f777edcf8c12e  # v1.1.9
+        with:
+          build-dir: ${{ env.SHIP_DIR }}
+          include-experimental: true
+
+  deploy:
+    name: Publish to WordPress.org SVN
+    needs: verify
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4.4.0
+
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020  # v4.4.0
+        with:
+          node-version: '20'
+      - name: Build editor block bundles
+        run: |
+          npm ci
+          npm run build
+
+      # Publishes trunk + tags/<Stable tag> and syncs .wordpress-org/ (icon, banners).
+      # Files listed in .distignore are excluded.
       - name: WordPress.org deploy
-        uses: 10up/action-wordpress-plugin-deploy@stable
+        id: deploy
+        uses: 10up/action-wordpress-plugin-deploy@54bd289b8525fd23a5c365ec369185f2966529c2  # 2.3.0
+        with:
+          generate-zip: true
         env:
           SVN_USERNAME: ${{ secrets.SVN_USERNAME }}
           SVN_PASSWORD: ${{ secrets.SVN_PASSWORD }}
           SLUG: kwawingu-tours
           ASSETS_DIR: .wordpress-org
+
+      - name: Create GitHub Release with the zip
+        uses: softprops/action-gh-release@3bb12739c298aeb8a4eeaf626c5b8d85266b0e65  # v2.6.2
+        with:
+          generate_release_notes: true
+          files: ${{ steps.deploy.outputs.zip-path }}

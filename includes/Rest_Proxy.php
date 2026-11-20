@@ -702,38 +702,40 @@ class Rest_Proxy {
 	}
 
 	/**
-	 * Best-effort client IP for rate-limiting.
+	 * Client IP for rate-limiting.
 	 *
-	 * Prefers CF-Connecting-IP (set by Cloudflare), then the first hop of
-	 * X-Forwarded-For, then REMOTE_ADDR. Falls back to 'anon' if nothing
-	 * is set.
+	 * Only REMOTE_ADDR is used: it is the address of the connection itself and
+	 * cannot be set by the visitor. Forwarding headers (X-Forwarded-For,
+	 * CF-Connecting-IP and the like) are never read here, because any client can
+	 * send them and rotate the value to step around the limit.
 	 *
-	 * NOTE: X-Forwarded-For is spoofable unless the host is configured with
-	 * a trusted-proxy allowlist. This is best-effort defense-in-depth; the
-	 * real enforcement is the upstream API's own rate limit.
+	 * A site that sits behind a reverse proxy or CDN it controls sees the proxy's
+	 * address in REMOTE_ADDR. Such a site should restore the real address at the
+	 * server level (nginx real_ip, Apache mod_remoteip), or return it from the
+	 * `kwawingu_tours_client_ip` filter after checking that the request came from
+	 * its own proxy.
 	 *
 	 * @return string
 	 */
 	private function client_ip(): string {
-		// Cloudflare sets this header and it cannot be spoofed by the end client.
-		if ( isset( $_SERVER['HTTP_CF_CONNECTING_IP'] ) ) {
-			return sanitize_text_field( wp_unslash( $_SERVER['HTTP_CF_CONNECTING_IP'] ) );
-		}
-
-		// X-Forwarded-For may contain a comma-separated chain; take only the first hop.
-		if ( isset( $_SERVER['HTTP_X_FORWARDED_FOR'] ) ) {
-			$forwarded = sanitize_text_field( wp_unslash( $_SERVER['HTTP_X_FORWARDED_FOR'] ) );
-			$parts     = explode( ',', $forwarded );
-			$first     = trim( $parts[0] );
-			if ( '' !== $first ) {
-				return $first;
-			}
-		}
-
+		$ip = '';
 		if ( isset( $_SERVER['REMOTE_ADDR'] ) ) {
-			return sanitize_text_field( wp_unslash( $_SERVER['REMOTE_ADDR'] ) );
+			$ip = sanitize_text_field( wp_unslash( $_SERVER['REMOTE_ADDR'] ) );
 		}
 
-		return 'anon';
+		/**
+		 * Filters the visitor IP used for the booking, payment and inquiry rate limit.
+		 *
+		 * Only return an address taken from a forwarding header when the request
+		 * reached WordPress through a proxy you trust.
+		 *
+		 * @param string $ip The connection address (REMOTE_ADDR).
+		 */
+		$ip = (string) apply_filters( 'kwawingu_tours_client_ip', $ip );
+
+		if ( false === filter_var( $ip, FILTER_VALIDATE_IP ) ) {
+			return 'anon';
+		}
+		return $ip;
 	}
 }

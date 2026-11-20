@@ -4,7 +4,7 @@ Tags: tours, travel, tour operator, booking, safari
 Requires at least: 6.2
 Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 1.15.0
+Stable tag: 1.15.1
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -104,6 +104,10 @@ Nothing is sent to KwaWingu on activation, and the plugin contains no analytics,
 The editor block bundles under `build/` are compiled with `@wordpress/scripts` from the readable sources under `blocks/*/index.js` and `blocks/*/edit.js`, which ship in the plugin. The full development repository, build instructions and test suite are public at https://github.com/KwaWingu/kw-wp-plugin (`npm ci && npm run build`).
 
 == Changelog ==
+
+= 1.15.1 =
+* WordPress.org review round 2. Activation now registers the tour and destination post types before it flushes rewrite rules, so their URLs work from the first request.
+* **Security: the booking, payment and inquiry rate limit keys on the connection address only.** Forwarding headers a visitor can set (`X-Forwarded-For`, `CF-Connecting-IP`) are no longer read. Sites behind their own proxy can supply the real address with the `kwawingu_tours_client_ip` filter.
 
 = 1.15.0 =
 Brought up to date with the current KwaWingu Tours Developer API, checked call by call against the API and live read-only requests.
@@ -227,6 +231,9 @@ Found by running the plugin end-to-end against a real KwaWingu backend (WordPres
 * Initial release: settings, API client, Tours/Destinations post types, and scheduled catalog sync.
 
 == Upgrade Notice ==
+
+= 1.15.1 =
+Tour and destination URLs work straight after activation, and the rate limit can no longer be bypassed with a forged header.
 
 = 1.15.0 =
 Matches the current KwaWingu API: private and group trips book on-site, no more false "Sold out", brand colours apply, test keys supported. Run Sync once after updating.

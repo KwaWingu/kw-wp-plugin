@@ -466,6 +466,41 @@ namespace KwaWingu\Tours\Tests {
 		$this->assertSame( 429, $out->data['status'] );
 	}
 
+	public function test_rate_limit_key_ignores_forwarding_headers(): void {
+		$api = \Mockery::mock( \KwaWingu\Tours\Api_Client::class );
+		$api->shouldNotReceive( 'post' );
+		$req = \Mockery::mock();
+		$req->shouldReceive( 'get_json_params' )->andReturn( array() );
+
+		$keys = array();
+		Functions\when( 'get_transient' )->alias(
+			static function ( $key ) use ( &$keys ) {
+				$keys[] = $key;
+				return 20;
+			}
+		);
+		Functions\when( 'sanitize_text_field' )->returnArg();
+		Functions\when( 'sanitize_email' )->returnArg();
+		Functions\when( 'wp_unslash' )->returnArg();
+		Functions\when( '__' )->returnArg();
+
+		$_SERVER['REMOTE_ADDR'] = '203.0.113.9';
+		try {
+			foreach ( array( '198.51.100.1', '198.51.100.2' ) as $spoofed ) {
+				$_SERVER['HTTP_X_FORWARDED_FOR']  = $spoofed;
+				$_SERVER['HTTP_CF_CONNECTING_IP'] = $spoofed;
+				$out                              = ( new \KwaWingu\Tours\Rest_Proxy( $api ) )->handle_inquiry( $req );
+				$this->assertSame( 429, $out->data['status'] );
+			}
+		} finally {
+			unset( $_SERVER['REMOTE_ADDR'], $_SERVER['HTTP_X_FORWARDED_FOR'], $_SERVER['HTTP_CF_CONNECTING_IP'] );
+		}
+
+		$this->assertCount( 2, $keys );
+		$this->assertSame( $keys[0], $keys[1], 'a forged header must not change the rate-limit bucket' );
+		$this->assertStringEndsWith( md5( '203.0.113.9' ), $keys[0] );
+	}
+
 	public function test_inquiry_nonce_rejection_via_check_nonce(): void {
 		Functions\when( 'wp_verify_nonce' )->justReturn( false );
 		$req = \Mockery::mock();

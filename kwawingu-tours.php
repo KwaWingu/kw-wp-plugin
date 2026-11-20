@@ -3,7 +3,7 @@
  * Plugin Name:       KwaWingu Tours
  * Plugin URI:        https://github.com/KwaWingu/kw-wp-plugin
  * Description:       Build a tour-operator website fast on your KwaWingu Tours data — sync your catalog into WordPress, add blocks, and go live in minutes.
- * Version:           1.15.0
+ * Version:           1.15.1
  * Requires at least: 6.2
  * Requires PHP:      7.4
  * Author:            KwaWingu Tours
@@ -20,7 +20,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-define( 'KWAWINGU_TOURS_VERSION', '1.15.0' );
+define( 'KWAWINGU_TOURS_VERSION', '1.15.1' );
 define( 'KWAWINGU_TOURS_PLUGIN_FILE', __FILE__ );
 define( 'KWAWINGU_TOURS_PLUGIN_DIR', plugin_dir_path( __FILE__ ) );
 define( 'KWAWINGU_TOURS_PLUGIN_URL', plugin_dir_url( __FILE__ ) );
@@ -66,9 +66,11 @@ add_action(
 register_activation_hook(
 	__FILE__,
 	static function () {
-		// CPTs must exist before flushing so their rewrite rules register.
-		\KwaWingu\Tours\Plugin::instance()->boot();
-		// The push endpoint is unusable — and returns 503 — while the secret is empty,
+		// Activation runs after `init` has already fired, so hooking the post types
+		// onto `init` here would never run. Register them directly, then flush, so
+		// /tours/ and /destinations/ resolve from the first request.
+		( new \KwaWingu\Tours\Cpt() )->init();
+		// The push endpoint is unusable (and returns 503) while the secret is empty,
 		// so it is generated here rather than left for the operator to remember.
 		( new \KwaWingu\Tours\Settings() )->ensure_push_secret();
 		flush_rewrite_rules();

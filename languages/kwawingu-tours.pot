@@ -289,7 +289,7 @@ msgid "This site reads and books in your KwaWingu sandbox. No guest is emailed a
 msgstr ""
 
 #: includes/Admin_Page.php:232
-msgid "Your hosted KwaWingu booking pages are switched off, so the Redirect and Widget booking modes send guests to pages that do not take bookings. Choose On-site booking below, or switch the booking engine on in your KwaWingu dashboard."
+msgid "Your KwaWingu booking site is hidden, so the Redirect and Widget booking modes send guests to pages that cannot be opened. Choose On-site booking below, or make your KwaWingu booking site public in your KwaWingu dashboard."
 msgstr ""
 
 #: includes/Admin_Page.php:237

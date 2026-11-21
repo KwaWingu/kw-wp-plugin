@@ -229,7 +229,7 @@ class Admin_Page {
 		}
 		if ( in_array( $this->settings->get_booking_mode(), array( 'redirect', 'widget' ), true ) && 'off' === get_option( Sync::OPTION_HOSTED_BOOKING, '' ) ) {
 			echo '<div class="notice notice-warning inline"><p>'
-				. esc_html__( 'Your hosted KwaWingu booking pages are switched off, so the Redirect and Widget booking modes send guests to pages that do not take bookings. Choose On-site booking below, or switch the booking engine on in your KwaWingu dashboard.', 'kwawingu-tours' )
+				. esc_html__( 'Your KwaWingu booking site is hidden, so the Redirect and Widget booking modes send guests to pages that cannot be opened. Choose On-site booking below, or make your KwaWingu booking site public in your KwaWingu dashboard.', 'kwawingu-tours' )
 				. '</p></div>';
 		}
 		if ( Settings::MODE_MIXED === $mode ) {

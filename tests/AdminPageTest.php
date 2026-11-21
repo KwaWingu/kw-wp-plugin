@@ -65,7 +65,7 @@ class AdminPageTest extends TestCase {
                 'kwawingu_tours_hosted_booking' => 'off',
             )
         );
-        $this->assertStringContainsString( 'switched off', $html );
+        $this->assertStringContainsString( 'booking site is hidden', $html );
         $this->assertSame( '', $this->mode_notice(
             array(
                 'kwawingu_tours_settings'       => array( 'public_key' => 'kw_pk_live_a', 'booking_mode' => 'onsite' ),

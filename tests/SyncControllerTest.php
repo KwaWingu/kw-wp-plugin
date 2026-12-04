@@ -14,6 +14,7 @@ class SyncControllerTest extends TestCase {
     protected function setUp(): void {
         parent::setUp();
         Monkey\setUp();
+        \Brain\Monkey\Functions\when( 'delete_transient' )->justReturn( true );
     }
 
     protected function tearDown(): void {

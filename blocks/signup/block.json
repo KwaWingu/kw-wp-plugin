@@ -1,0 +1,18 @@
+{
+  "$schema": "https://schemas.wp.org/trunk/block.json",
+  "apiVersion": 3,
+  "name": "kwawingu/signup",
+  "title": "KwaWingu Newsletter Sign-up",
+  "category": "widgets",
+  "icon": "email-alt",
+  "description": "Let visitors join your KwaWingu newsletter. They confirm by email before they are added (double opt-in).",
+  "textdomain": "kwawingu-tours",
+  "attributes": {
+    "heading": { "type": "string", "default": "" },
+    "showName": { "type": "boolean", "default": false }
+  },
+  "supports": { "html": false },
+  "viewScript": "file:./view.js",
+  "render": "file:./render.php",
+  "editorScript": "file:../../build/signup/index.js"
+}

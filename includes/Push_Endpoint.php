@@ -47,14 +47,23 @@ class Push_Endpoint {
 	private $controller;
 
 	/**
+	 * Blog sync (1.16), for blog.* pushes that name a post.
+	 *
+	 * @var Blog_Sync|null
+	 */
+	private $blog;
+
+	/**
 	 * Constructor.
 	 *
 	 * @param Settings        $settings   Plugin settings instance.
 	 * @param Sync_Controller $controller Sync controller instance.
+	 * @param Blog_Sync|null  $blog       Blog sync.
 	 */
-	public function __construct( Settings $settings, Sync_Controller $controller ) {
+	public function __construct( Settings $settings, Sync_Controller $controller, ?Blog_Sync $blog = null ) {
 		$this->settings   = $settings;
 		$this->controller = $controller;
+		$this->blog       = $blog;
 	}
 
 	/**
@@ -156,6 +165,15 @@ class Push_Endpoint {
 		}
 
 		$reason = sanitize_text_field( (string) ( $params['reason'] ?? '' ) );
+
+		// 1.16: one blog post. Synced in this request (text only; images follow in the background)
+		// so the answer can carry the permalink KwaWingu checks before it points its own copy here.
+		if ( 0 === strpos( $reason, 'blog.' ) && isset( $params['post'] ) && is_array( $params['post'] ) && null !== $this->blog ) {
+			$result = $this->blog->handle_push( $reason, $params['post'] );
+			$failed = isset( $result['status'] ) && 'error' === $result['status'];
+			return new \WP_REST_Response( $result, $failed ? 502 : 200 );
+		}
+
 		$queued = $this->controller->schedule_immediate();
 
 		// Price and availability are read live with a short cache; drop it now so the

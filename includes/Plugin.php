@@ -15,7 +15,7 @@ if ( ! defined( 'ABSPATH' ) ) {
  */
 final class Plugin {
 
-	const VERSION = '1.15.1';
+	const VERSION = '1.16.0';
 
 	/**
 	 * Singleton instance of this class.
@@ -87,7 +87,13 @@ final class Plugin {
 		$controller = new Sync_Controller( $sync, $settings );
 		$controller->register();
 
-		( new Push_Endpoint( $settings, $controller ) )->register();
+		// 1.16: blog sync (push + cron pull, one canonical) and the newsletter sign-up form.
+		$blog = new Blog_Sync( $api, $settings, $media );
+		$blog->register();
+		$controller->set_blog( $blog );
+		Signup_Form::set_instance( new Signup_Form( $api ) );
+
+		( new Push_Endpoint( $settings, $controller, $blog ) )->register();
 
 		( new Admin_Page( $settings, $controller ) )->register();
 

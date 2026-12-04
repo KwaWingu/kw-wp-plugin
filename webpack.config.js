@@ -23,6 +23,7 @@ const BLOCKS = [
 	'gallery',
 	'availability-calendar',
 	'inquiry-form',
+	'signup',
 ];
 
 const entry = {};

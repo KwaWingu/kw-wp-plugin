@@ -162,6 +162,57 @@ class Admin_Page {
 							</label>
 						</td>
 					</tr>
+					<tr>
+						<th scope="row"><?php echo esc_html__( 'Blog sync', 'kwawingu-tours' ); ?></th>
+						<td>
+							<label>
+								<input type="checkbox" name="<?php echo esc_attr( $opt ); ?>[blog_sync]" value="1" <?php checked( $this->settings->blog_sync_enabled() ); ?> />
+								<?php echo esc_html__( 'Copy my KwaWingu blog posts into this site as WordPress posts', 'kwawingu-tours' ); ?>
+							</label>
+							<p class="description"><?php echo esc_html__( 'Posts are copied when you publish them in KwaWingu (through the instant resync connection below) and checked on every catalog sync. Edit them in KwaWingu: a change made here is replaced at the next sync. The public key needs the Blog permission.', 'kwawingu-tours' ); ?></p>
+							<p class="description"><?php echo esc_html__( 'Search engines get one original of each post. To make this site the original, choose "On my WordPress site" in KwaWingu (Blog, Your own website). Until then each copy here points to your KwaWingu booking site.', 'kwawingu-tours' ); ?></p>
+						</td>
+					</tr>
+					<tr>
+						<th scope="row"><label for="kwawingu_tours_blog_author"><?php echo esc_html__( 'Blog post author', 'kwawingu-tours' ); ?></label></th>
+						<td>
+							<?php
+							wp_dropdown_users(
+								array(
+									'name'              => $opt . '[blog_author]',
+									'id'                => 'kwawingu_tours_blog_author',
+									'capability'        => array( 'publish_posts' ),
+									'selected'          => $this->settings->blog_author(),
+									'show_option_none'  => __( 'The first administrator', 'kwawingu-tours' ),
+									'option_none_value' => '0',
+								)
+							);
+							?>
+						</td>
+					</tr>
+					<tr>
+						<th scope="row"><?php echo esc_html__( 'Blog languages', 'kwawingu-tours' ); ?></th>
+						<td>
+							<?php
+							$kwawingu_tours_langs = array(
+								'en' => __( 'English', 'kwawingu-tours' ),
+								'sw' => __( 'Swahili', 'kwawingu-tours' ),
+								'fr' => __( 'French', 'kwawingu-tours' ),
+								'de' => __( 'German', 'kwawingu-tours' ),
+								'es' => __( 'Spanish', 'kwawingu-tours' ),
+								'it' => __( 'Italian', 'kwawingu-tours' ),
+							);
+							$kwawingu_tours_on    = $this->settings->blog_languages();
+							foreach ( $kwawingu_tours_langs as $kwawingu_tours_code => $kwawingu_tours_label ) :
+								?>
+								<label style="margin-right:12px;">
+									<input type="checkbox" name="<?php echo esc_attr( $opt ); ?>[blog_languages][]" value="<?php echo esc_attr( $kwawingu_tours_code ); ?>" <?php checked( in_array( $kwawingu_tours_code, $kwawingu_tours_on, true ) ); ?> />
+									<?php echo esc_html( $kwawingu_tours_label ); ?>
+								</label>
+							<?php endforeach; ?>
+							<p class="description"><?php echo esc_html__( 'Posts in the languages you tick are copied here. Others stay on your KwaWingu booking site only.', 'kwawingu-tours' ); ?></p>
+						</td>
+					</tr>
 				</table>
 				<?php submit_button(); ?>
 			</form>

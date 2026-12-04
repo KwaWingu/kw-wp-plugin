@@ -4,7 +4,7 @@ Tags: tours, travel, tour operator, booking, safari
 Requires at least: 6.2
 Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 1.15.1
+Stable tag: 1.16.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -28,6 +28,8 @@ Your KwaWingu account also issues test keys (`kw_pk_test_`, `kw_sk_test_`). With
 * **One-click setup wizard** — auto-brands from your profile, scaffolds starter pages (Home, Tours, About, Contact), and imports your tours.
 * **Three booking modes**: *Redirect* (send guests to your hosted KwaWingu booking page), *Widget* (embed the KwaWingu booking widget), or *On-site* (a full in-page booking and payment flow: scheduled departures, private and group trips on a date the guest picks, accommodation levels, and payment through your own gateway). Your API keys never reach the browser: a same-origin server-side proxy holds them.
 * **SEO** — JSON-LD (Product / AggregateRating) + Open Graph on tour pages; local media for fast pages.
+* **Blog sync** (optional) — posts you write in KwaWingu become normal WordPress posts with their categories, tags and images, on publish and on every sync. One canonical address per post: either this site is the original (choose "On my WordPress site" in KwaWingu) or each copy here points to your KwaWingu booking site, so search engines never see two competing copies.
+* **Newsletter sign-up** — a block and the `[kwawingu_signup]` shortcode. Visitors confirm by email before they are on your list (double opt-in, sent from your own mailbox by KwaWingu), with your free guide when you offer one.
 * **Internationalization** — translation-ready (`.pot` included).
 
 == Installation ==
@@ -60,6 +62,12 @@ Yes. Keys are stored server-side and never sent to the browser. Interactive feat
 
 = Which booking mode should I use? =
 Start with **Redirect**: zero setup, always-correct availability, payment handled by your hosted KwaWingu booking page. Use **Widget** to embed booking in a page, or **On-site** for a fully in-page booking and payment flow (needs your private key configured). Redirect and Widget need the hosted booking pages switched on in your KwaWingu account; the settings page warns you when they are off.
+
+= How does blog sync choose the canonical address? =
+KwaWingu tells the plugin where your blog lives. When it lives on this WordPress site, the WordPress post keeps its own permalink as canonical, and your KwaWingu booking site page points here once KwaWingu has checked the page is live. Otherwise the WordPress copy points its canonical to the booking site page. Yoast SEO and Rank Math canonicals follow the same rule.
+
+= Can I edit synced blog posts in WordPress? =
+Write and edit them in KwaWingu (where the fact check, translations and scheduling are). A change made in WordPress is replaced at the next sync. Unpublished posts go back to Draft here; deleted ones go to the bin.
 
 = Will it work with my theme? =
 Yes. Blocks are theme-agnostic and server-rendered; classic themes can use the `[kwawingu_*]` shortcodes.
@@ -95,7 +103,11 @@ This plugin is a client for the KwaWingu Tours platform, operated by KwaWingu (h
 
 **4. Your payment gateway's payment page (on-site booking only)**: after an on-site booking, KwaWingu starts the payment with the payment gateway you connected to your own KwaWingu account. With a mobile-money gateway (Snippe) the guest approves a prompt on their phone and stays on your site. With Pesapal, DPO or PayPal, KwaWingu returns that gateway's payment page and the plugin sends the guest's browser there to pay (only `https` addresses are followed). Data sent: the ordinary browser request; the payment itself is between the guest and your gateway. The gateway's own terms and privacy policy apply.
 
-**5. Inbound: instant resync**: KwaWingu can call this site's `POST /wp-json/kwawingu/v1/resync` endpoint (signed with the secret shown in Settings → KwaWingu Tours) to trigger a catalog sync a few seconds after you edit a tour. It carries no visitor data.
+**5. Inbound: instant resync**: KwaWingu can call this site's `POST /wp-json/kwawingu/v1/resync` endpoint (signed with the secret shown in Settings → KwaWingu Tours) to trigger a catalog sync a few seconds after you edit a tour, or, with blog sync on, to copy one blog post (the push carries only the post's id, slug and language; the plugin then reads the post from the Developer API and answers with the post's address on this site). It carries no visitor data.
+
+**6. Blog sync (optional, off until you tick it)**: the plugin reads your published posts from `https://tours.kwawingu.com/api/v1/{your-operator-slug}/blog` with your public key (server-to-server, on a push and on each scheduled sync) and downloads the posts' images once from `https://imagedelivery.net/…` into your media library. No visitor data is sent.
+
+**7. Newsletter sign-up**: the form's words come from `…/api/v1/{your-operator-slug}/signup-form` (cached for 10 minutes). When a visitor signs up, your site sends `…/api/v1/{your-operator-slug}/signup` with your private key: the email address, the name when asked, the language, whether they want the free guide, the post the form was on, that they ticked the consent box, and their IP address (only for KwaWingu's abuse limit). KwaWingu then emails them a confirmation link from your own mailbox; they are added only after they press it. The visitor's browser talks only to your site.
 
 Nothing is sent to KwaWingu on activation, and the plugin contains no analytics, telemetry or tracking of any kind. Guest booking confirmations are emailed by KwaWingu from your account; the optional owner notification is sent by your own WordPress install with `wp_mail()`.
 
@@ -104,6 +116,12 @@ Nothing is sent to KwaWingu on activation, and the plugin contains no analytics,
 The editor block bundles under `build/` are compiled with `@wordpress/scripts` from the readable sources under `blocks/*/index.js` and `blocks/*/edit.js`, which ship in the plugin. The full development repository, build instructions and test suite are public at https://github.com/KwaWingu/kw-wp-plugin (`npm ci && npm run build`).
 
 == Changelog ==
+
+= 1.16.0 =
+* **Blog sync.** Posts written in KwaWingu become WordPress posts (title, text, excerpt, categories, tags, author, publish date; cover and inline images copied into the media library in the background). On publish and edit KwaWingu pushes the post (signed, through the existing resync endpoint) and gets the permalink back; every scheduled sync also pulls the blog as a fallback. Unpublished posts go to Draft, deleted ones to the bin. Off by default (Settings → KwaWingu Tours → Blog sync), with the languages and the author to publish as.
+* **One canonical address per post.** When your blog lives on WordPress (chosen in KwaWingu), the WordPress post is the original and your booking site points to it once the page is checked live; otherwise the WordPress copy points to the booking site. Works with WordPress's own canonical, Yoast SEO and Rank Math.
+* **Newsletter sign-up block and `[kwawingu_signup]` shortcode.** Your KwaWingu Embed form's words (English or Swahili by site language), a consent box, an optional free guide, honeypot and per-visitor limit; double opt-in by KwaWingu from your own mailbox. Sign-ups on a synced post are credited to that post in KwaWingu's Results.
+* The settings page says when the KwaWingu hosted site is hidden (booking-mode warning wording).
 
 = 1.15.1 =
 * WordPress.org review round 2. Activation now registers the tour and destination post types before it flushes rewrite rules, so their URLs work from the first request.
@@ -231,6 +249,9 @@ Found by running the plugin end-to-end against a real KwaWingu backend (WordPres
 * Initial release: settings, API client, Tours/Destinations post types, and scheduled catalog sync.
 
 == Upgrade Notice ==
+
+= 1.16.0 =
+Optional blog sync with one canonical address per post, and a newsletter sign-up block. Nothing changes until you switch blog sync on or add the block.
 
 = 1.15.1 =
 Tour and destination URLs work straight after activation, and the rate limit can no longer be bypassed with a forged header.

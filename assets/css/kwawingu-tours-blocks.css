@@ -385,3 +385,71 @@ html {
 .kwt-availcal__cell.is-soldout { background: #fbeaea; color: #9b1c1c; }
 .kwt-availcal__day { font-size: 0.8rem; }
 .kwt-availcal__seats { display: block; font-size: 0.7rem; font-weight: 700; color: var( --kwt-primary ); }
+
+/* ── Newsletter sign-up (1.16) ─────────────────────────────────────────── */
+
+.kwt-signup-wrap {
+	--kwt-border: #e6e6e6;
+	--kwt-muted: #667085;
+	--kwt-radius: 12px;
+	box-sizing: border-box;
+	max-width: 480px;
+}
+
+.kwt-signup-wrap * {
+	box-sizing: border-box;
+}
+
+.kwt-signup {
+	display: grid;
+	gap: 10px;
+	padding: 20px;
+	border: 1px solid var( --kwt-border );
+	border-radius: var( --kwt-radius );
+	background: #fff;
+}
+
+.kwt-signup label {
+	font-size: 0.9rem;
+	color: var( --kwt-muted );
+}
+
+.kwt-signup input[type="email"],
+.kwt-signup input[type="text"] {
+	min-height: 44px;
+	padding: 10px 12px;
+	border: 1px solid var( --kwt-border );
+	border-radius: 8px;
+	font-size: 1rem;
+}
+
+.kwt-signup .kwt-signup__check {
+	display: flex;
+	gap: 8px;
+	align-items: flex-start;
+	line-height: 1.4;
+}
+
+.kwt-signup .kwt-signup__check input {
+	margin-top: 3px;
+	min-width: 18px;
+	min-height: 18px;
+}
+
+.kwt-signup__body {
+	margin: 0 0 8px;
+	color: var( --kwt-muted );
+}
+
+.kwt-signup__status {
+	margin: 4px 0 0;
+	color: var( --kwt-muted );
+	min-height: 1.2em;
+}
+
+.kwt-signup-off {
+	padding: 8px 12px;
+	border-left: 4px solid #b54708;
+	background: #fffaeb;
+	font-size: 0.9rem;
+}

@@ -67,6 +67,9 @@ class Assets {
 					'total'             => __( 'Total', 'kwawingu-tours' ),
 					'chooseDate'        => __( 'Choose a departure or a start date first.', 'kwawingu-tours' ),
 					'continueToPayment' => __( 'Continue to payment', 'kwawingu-tours' ),
+					'signupDone'        => __( 'Almost done. Check your email and press the confirm button.', 'kwawingu-tours' ),
+					'signupConsent'     => __( 'Please tick the box to agree to the emails.', 'kwawingu-tours' ),
+					'signupEmail'       => __( 'Please enter a valid email address.', 'kwawingu-tours' ),
 					'months'            => array(
 						__( 'January', 'kwawingu-tours' ),
 						__( 'February', 'kwawingu-tours' ),

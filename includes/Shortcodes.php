@@ -36,6 +36,7 @@ class Shortcodes {
 		'kwawingu_gallery'      => 'gallery',
 		'kwawingu_availability' => 'availability-calendar',
 		'kwawingu_inquiry'      => 'inquiry-form',
+		'kwawingu_signup'       => 'signup',
 	);
 
 	/**
@@ -70,6 +71,7 @@ class Shortcodes {
 		add_shortcode( 'kwawingu_gallery', array( $this, 'render_gallery' ) );
 		add_shortcode( 'kwawingu_availability', array( $this, 'render_availability' ) );
 		add_shortcode( 'kwawingu_inquiry', array( $this, 'render_inquiry' ) );
+		add_shortcode( 'kwawingu_signup', array( $this, 'render_signup' ) );
 	}
 
 	/**
@@ -315,6 +317,31 @@ class Shortcodes {
 			array(
 				'heading'  => (string) $atts['heading'],
 				'tourSlug' => (string) $atts['tour_slug'],
+			),
+			''
+		);
+	}
+
+	/**
+	 * Renders the newsletter sign-up form shortcode, [kwawingu_signup heading="" show_name="yes"].
+	 *
+	 * @param array<string,mixed> $atts Shortcode attributes.
+	 * @return string
+	 */
+	public function render_signup( $atts ): string {
+		$this->enqueue_view_script( 'kwawingu_signup' );
+		$atts = shortcode_atts(
+			array(
+				'heading'   => '',
+				'show_name' => '',
+			),
+			$atts
+		);
+		require_once Blocks::block_dir() . 'signup/render-fn.php';
+		return kwawingu_tours_render_signup(
+			array(
+				'heading'  => sanitize_text_field( (string) $atts['heading'] ),
+				'showName' => in_array( strtolower( (string) $atts['show_name'] ), array( '1', 'yes', 'true' ), true ),
 			),
 			''
 		);

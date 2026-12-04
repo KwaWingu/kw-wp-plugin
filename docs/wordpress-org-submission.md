@@ -1,4 +1,41 @@
-# WordPress.org submission — KwaWingu Tours 1.15.0
+# WordPress.org submission — KwaWingu Tours
+
+## Review state (2026-12-04)
+
+- **1.15.1 is APPROVED and live** on WordPress.org (approved 2026-11-22, published via SVN r3817178:
+  trunk + tags/1.15.1 + assets; https://wordpress.org/plugins/kwawingu-tours). Round 1 (1.14.2, 2026-08-31:
+  inline CSS, 4+ char prefixes, REST permission callbacks) and round 2 (1.15.0, 2026-11-20: activation
+  flush order, spoofable rate-limit IP) were answered on the review thread from info@.
+- **1.16.0 is built, not uploaded or tagged** (growth engine B6): blog sync with one canonical address per
+  post, the newsletter sign-up block and `[kwawingu_signup]`. An approved plugin updates through SVN (the
+  gated tag release in `.github/workflows/deploy.yml`) without a new review queue, but the 18 guidelines
+  still apply to every release and the plugin team can re-review at any time, so 1.16.0 was checked the same
+  way before release. It ships only after the owner approves the 1.16 scope (growth SPEC owner action 5).
+  Local zip: `~/.cache/kw-design-work/wp-plugin/dist/kwawingu-tours-1.16.0.zip`.
+
+## 1.16.0 check (2026-12-04)
+
+Fresh `wordpress:latest` + `mariadb:11` + `wordpress:cli` containers, the release zip (git-tracked files
+minus `.distignore`, no tests): activation clean, `wp plugin check --include-experimental` and
+`--categories=plugin_repo` report no errors (one finding fixed first: `suppress_filters => true` on two
+`get_posts` lookups, prohibited by the VIP performance sniff; the default is the same). `WP_DEBUG_LOG`
+stayed empty; the front page answers 200. A `wp eval-file` smoke ran blog sync end to end in real
+WordPress: a post is created with its category and tag, a `<script>` in the body is stripped by
+`wp_kses_post`, the canonical is the booking site while KwaWingu's home is the booking site and the own
+permalink once it is WordPress, Unpublish drafts it, and `[kwawingu_signup]` renders nothing for a visitor
+while the form is off. PHPUnit 242, Jest 41, PHPCS clean.
+
+| # | Change in 1.16.0 | Assessment |
+|---|---|---|
+| 5 | Blog sync and the sign-up block work on every KwaWingu plan the API serves; nothing is locked in the plugin. | Not trialware. |
+| 7 / External services | Blog sync reads `/api/v1/{slug}/blog` (public key) and downloads post images from `imagedelivery.net` once; the sign-up form reads `/signup-form` and posts `/signup` (private key) with the email, name if asked, language, guide wish, post, consent and the visitor IP (abuse limit only). | Disclosed as items 6 and 7 of `== External services ==`, item 5 (inbound push) extended. No new host. |
+| 8 | No remote code; the push carries ids only, the post is read from the API and stored through `wp_kses_post()` / `sanitize_*()`. | Pass. |
+| 9 | Consent box required (client and server), double opt-in done by KwaWingu, nothing stored in WordPress about the visitor. | Pass. |
+| 11 | No new admin notices; three settings rows on the plugin's own page. | Pass. |
+| 18 | Uninstall deletes the sign-up transient and pending image events; synced posts stay (site content). | Pass. |
+
+## Earlier releases
+
 
 ## 0. 1.15.0 re-check (2026-11-19)
 

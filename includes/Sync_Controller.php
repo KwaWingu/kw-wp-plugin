@@ -46,6 +46,23 @@ class Sync_Controller {
 	}
 
 	/**
+	 * Blog sync (1.16).
+	 *
+	 * @var Blog_Sync|null
+	 */
+	private $blog;
+
+	/**
+	 * Adds the blog pull to the scheduled run.
+	 *
+	 * @param Blog_Sync $blog Blog sync.
+	 * @return void
+	 */
+	public function set_blog( Blog_Sync $blog ): void {
+		$this->blog = $blog;
+	}
+
+	/**
 	 * Register cron hook, admin action hook, and schedule the cron event if needed.
 	 *
 	 * @return void
@@ -72,6 +89,8 @@ class Sync_Controller {
 	 */
 	public function on_settings_saved( $old_value, $new_value ): void {
 		unset( $new_value );
+		// New keys or slug: the sign-up form's words are read again.
+		Signup_Form::flush();
 		$old = is_array( $old_value ) ? (string) ( $old_value['sync_interval'] ?? 'hourly' ) : 'hourly';
 		$new = $this->settings->get_sync_interval();
 		if ( $old === $new ) {
@@ -121,7 +140,11 @@ class Sync_Controller {
 	 * @return array{ran_at:int,created:int,updated:int,unpublished:int,errors:array<int,string>} Sync summary.
 	 */
 	public function run_and_store(): array {
-		$summary           = $this->sync->run();
+		$summary = $this->sync->run();
+		// 1.16: the blog is pulled on the same schedule, a fallback for a missed push.
+		if ( null !== $this->blog ) {
+			$summary['blog'] = $this->blog->pull();
+		}
 		$summary['ran_at'] = time();
 		update_option( self::STATUS_OPT, $summary );
 		return $summary;

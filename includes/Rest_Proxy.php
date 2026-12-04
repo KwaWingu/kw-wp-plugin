@@ -158,6 +158,17 @@ class Rest_Proxy {
 				'permission_callback' => $auth,
 			)
 		);
+		// 1.16: the newsletter sign-up block. Same-origin nonce like the inquiry form; the
+		// relay uses the private key server-side and KwaWingu sends the confirmation (double opt-in).
+		register_rest_route(
+			self::NS,
+			'/signup',
+			array(
+				'methods'             => 'POST',
+				'callback'            => array( $this, 'handle_signup' ),
+				'permission_callback' => $auth,
+			)
+		);
 	}
 
 	/**
@@ -635,6 +646,61 @@ class Rest_Proxy {
 		}
 
 		return $result;
+	}
+
+	/**
+	 * Relays a newsletter sign-up to KwaWingu (POST /signup, private key).
+	 *
+	 * Consent must be ticked (refused here before anything leaves the site); a filled honeypot is
+	 * answered as a success and nothing is sent. The visitor's connection address goes along only
+	 * for KwaWingu's per-visitor limit. The answer is the same whatever KwaWingu did with the address.
+	 *
+	 * @param \WP_REST_Request $request The request.
+	 * @return array<string,mixed>|\WP_Error
+	 */
+	public function handle_signup( $request ) {
+		$params = is_array( $request->get_json_params() ) ? $request->get_json_params() : array();
+		$done   = array(
+			'status'  => 'check_email',
+			'message' => __( 'Almost done. Check your email and press the confirm button.', 'kwawingu-tours' ),
+		);
+		if ( '' !== trim( (string) ( $params['kwawingu_tours_hp'] ?? '' ) ) ) {
+			return $done;
+		}
+		if ( ! $this->rate_ok( 'signup' ) ) {
+			return new \WP_Error( 'rate_limited', __( 'Too many requests. Please wait a moment.', 'kwawingu-tours' ), array( 'status' => 429 ) );
+		}
+		$email = sanitize_email( (string) ( $params['email'] ?? '' ) );
+		if ( '' === $email || ! is_email( $email ) ) {
+			return new \WP_Error( 'invalid_email', __( 'Please enter a valid email address.', 'kwawingu-tours' ), array( 'status' => 400 ) );
+		}
+		if ( true !== ( $params['consent'] ?? false ) && '1' !== (string) ( $params['consent'] ?? '' ) ) {
+			return new \WP_Error( 'consent_required', __( 'Please tick the box to agree to the emails.', 'kwawingu-tours' ), array( 'status' => 400 ) );
+		}
+		$body = array(
+			'email'    => $email,
+			'consent'  => true,
+			'guide'    => ! empty( $params['guide'] ),
+			'language' => 'sw' === ( $params['language'] ?? '' ) ? 'sw' : 'en',
+		);
+		$name = sanitize_text_field( (string) ( $params['name'] ?? '' ) );
+		if ( '' !== $name ) {
+			$body['name'] = substr( $name, 0, 120 );
+		}
+		$post_id = Blog_Sync::clean_id( (string) ( $params['postId'] ?? '' ) );
+		if ( '' !== $post_id ) {
+			$body['postId'] = $post_id;
+		}
+		$ip = $this->client_ip();
+		if ( 'anon' !== $ip ) {
+			$body['visitorIp'] = $ip;
+		}
+		$result = $this->guard(
+			function () use ( $body ) {
+				return $this->api->post( '/signup', $body, true );
+			}
+		);
+		return is_wp_error( $result ) ? $result : $done;
 	}
 
 	/**

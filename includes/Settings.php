@@ -21,6 +21,9 @@ class Settings {
 	const MEDIA_MODES    = array( 'sideload', 'hotlink' );
 	const BOOKING_MODES  = array( 'redirect', 'widget', 'onsite' );
 
+	/** Languages KwaWingu blog posts can be written in (its blog v2). */
+	const BLOG_LANGUAGES = array( 'en', 'sw', 'fr', 'de', 'es', 'it' );
+
 	/**
 	 * Returns all stored settings as an associative array.
 	 *
@@ -113,6 +116,35 @@ class Settings {
 	 */
 	public function lead_capture_enabled(): bool {
 		return '1' === (string) ( $this->all()['capture_leads'] ?? '' );
+	}
+
+	/**
+	 * Whether KwaWingu blog posts are copied into this site as normal WordPress posts (1.16).
+	 *
+	 * @return bool
+	 */
+	public function blog_sync_enabled(): bool {
+		return '1' === (string) ( $this->all()['blog_sync'] ?? '' );
+	}
+
+	/**
+	 * The WordPress user synced posts are published as (0: the first administrator).
+	 *
+	 * @return int
+	 */
+	public function blog_author(): int {
+		return max( 0, (int) ( $this->all()['blog_author'] ?? 0 ) );
+	}
+
+	/**
+	 * The post languages this site shows. Default English only.
+	 *
+	 * @return array<int,string>
+	 */
+	public function blog_languages(): array {
+		$v = $this->all()['blog_languages'] ?? array( 'en' );
+		$v = is_array( $v ) ? array_values( array_intersect( self::BLOG_LANGUAGES, array_map( 'strval', $v ) ) ) : array();
+		return empty( $v ) ? array( 'en' ) : $v;
 	}
 
 	/**
@@ -228,6 +260,14 @@ class Settings {
 		$notify_enabled = ! empty( $input['notify_enabled'] ) ? '1' : '';
 		$notify_email   = sanitize_email( trim( (string) ( $input['notify_email'] ?? '' ) ) );
 		$capture_leads  = ! empty( $input['capture_leads'] ) ? '1' : '';
+		$blog_sync      = ! empty( $input['blog_sync'] ) ? '1' : '';
+		$blog_author    = max( 0, (int) ( $input['blog_author'] ?? 0 ) );
+		$blog_languages = isset( $input['blog_languages'] ) && is_array( $input['blog_languages'] )
+			? array_values( array_intersect( self::BLOG_LANGUAGES, array_map( 'sanitize_key', array_map( 'strval', $input['blog_languages'] ) ) ) )
+			: array();
+		if ( empty( $blog_languages ) ) {
+			$blog_languages = array( 'en' );
+		}
 
 		// A live key beside a test key would read one catalogue and book into another.
 		// Saved anyway (the owner may be mid-way through swapping keys), but said plainly.
@@ -255,6 +295,9 @@ class Settings {
 			'notify_enabled' => $notify_enabled,
 			'notify_email'   => $notify_email,
 			'capture_leads'  => $capture_leads,
+			'blog_sync'      => $blog_sync,
+			'blog_author'    => $blog_author,
+			'blog_languages' => $blog_languages,
 		);
 	}
 

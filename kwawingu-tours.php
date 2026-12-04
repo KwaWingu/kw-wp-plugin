@@ -3,7 +3,7 @@
  * Plugin Name:       KwaWingu Tours
  * Plugin URI:        https://github.com/KwaWingu/kw-wp-plugin
  * Description:       Build a tour-operator website fast on your KwaWingu Tours data — sync your catalog into WordPress, add blocks, and go live in minutes.
- * Version:           1.15.1
+ * Version:           1.16.0
  * Requires at least: 6.2
  * Requires PHP:      7.4
  * Author:            KwaWingu Tours
@@ -20,7 +20,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-define( 'KWAWINGU_TOURS_VERSION', '1.15.1' );
+define( 'KWAWINGU_TOURS_VERSION', '1.16.0' );
 define( 'KWAWINGU_TOURS_PLUGIN_FILE', __FILE__ );
 define( 'KWAWINGU_TOURS_PLUGIN_DIR', plugin_dir_path( __FILE__ ) );
 define( 'KWAWINGU_TOURS_PLUGIN_URL', plugin_dir_url( __FILE__ ) );
@@ -82,6 +82,7 @@ register_deactivation_hook(
 	static function () {
 		wp_clear_scheduled_hook( 'kwawingu_tours_sync_cron' );
 		wp_clear_scheduled_hook( 'kwawingu_tours_sync_push' );
+		wp_unschedule_hook( 'kwawingu_tours_blog_images' );
 		flush_rewrite_rules();
 	}
 );

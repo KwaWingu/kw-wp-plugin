@@ -49,6 +49,18 @@ Captures a visitor inquiry and forwards it to your KwaWingu booking inbox. The o
 
 Includes a honeypot field that silently blocks bot submissions without a CAPTCHA. Submissions are rate-limited (20 per 10 minutes per visitor IP).
 
+## Newsletter Sign-up — `kwawingu/signup` / `[kwawingu_signup]` (1.16)
+
+Shows the operator's KwaWingu **Embed** sign-up form (Social, Email, Sign-up forms): headline, text, button and consent line in English or Swahili (the site's locale), plus "Also send me the free guide" when the operator offers one. Attributes: `heading` (overrides the form's headline), `showName` (shortcode `show_name="yes"`). The words are cached in a transient for 10 minutes.
+
+Submitting posts to this site's `kwawingu/v1/signup` route (same-origin nonce, honeypot, 20 per 10 minutes per visitor), which relays to `POST /api/v1/{slug}/signup` with the private key (scope `newsletter:write` or `inquiries:write`). Consent is required. KwaWingu emails a confirmation link from the operator's own mailbox: nobody is on the list until they press it (double opt-in). On a synced blog post, the sign-up is credited to that post in KwaWingu's Results, Content. When the form is off, visitors see nothing and editors see a one-line note.
+
+## Blog sync (1.16, Settings → Blog sync)
+
+Off by default. When on, KwaWingu blog posts in the ticked languages become WordPress `post`s (meta `_kwawingu_post_id`), on a signed push from KwaWingu (answered with the permalink) and on every scheduled sync. Edit posts in KwaWingu; WordPress edits are replaced. Unpublished: Draft. Deleted: bin. Images are copied in a background event.
+
+Canonical: if the operator chose "On my WordPress site" in KwaWingu, the WordPress post is the original (its permalink stays canonical) and KwaWingu's booking site page points here once KwaWingu has checked the page answers 200. Otherwise the WordPress copy's canonical points to the booking site page (or the operator's own override). Applies to WordPress core, Yoast SEO and Rank Math canonicals.
+
 ## On-site Booking — `kwawingu/booking` / `[kwawingu_booking_form]`
 The in-page booking form (see [booking-modes.md](booking-modes.md)). Loads the tour's real departures and shows a live quote (`POST /quote`, private key) before payment.
 - `tourSlug` (block) / `slug` or `id` (shortcode) — the tour to book; defaults to the current tour in a tour template.

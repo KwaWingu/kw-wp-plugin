@@ -490,14 +490,13 @@ class Blog_Sync {
 		}
 		$ids = get_posts(
 			array(
-				'post_type'        => 'post',
-				'post_status'      => 'any',
-				'meta_key'         => self::META_ID, // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_key -- one indexed key lookup per synced post.
-				'meta_value'       => $kw_id, // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_value -- as above.
-				'fields'           => 'ids',
-				'posts_per_page'   => 1,
-				'no_found_rows'    => true,
-				'suppress_filters' => true,
+				'post_type'      => 'post',
+				'post_status'    => 'any',
+				'meta_key'       => self::META_ID, // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_key -- one indexed key lookup per synced post.
+				'meta_value'     => $kw_id, // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_value -- as above.
+				'fields'         => 'ids',
+				'posts_per_page' => 1,
+				'no_found_rows'  => true,
 			)
 		);
 		return empty( $ids ) ? 0 : (int) $ids[0];
@@ -511,13 +510,12 @@ class Blog_Sync {
 	private function synced_ids(): array {
 		$ids = get_posts(
 			array(
-				'post_type'        => 'post',
-				'post_status'      => 'publish',
-				'meta_key'         => self::META_ID, // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_key -- cron only.
-				'fields'           => 'ids',
-				'posts_per_page'   => 1000,
-				'no_found_rows'    => true,
-				'suppress_filters' => true,
+				'post_type'      => 'post',
+				'post_status'    => 'publish',
+				'meta_key'       => self::META_ID, // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_key -- cron only.
+				'fields'         => 'ids',
+				'posts_per_page' => 1000,
+				'no_found_rows'  => true,
 			)
 		);
 		$out = array();
